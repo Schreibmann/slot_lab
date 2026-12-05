@@ -158,7 +158,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 
 ### Phase 4 — Simulation jobs and Monte Carlo
 
-- [ ] Philox4x32-10 deterministic RNG adapter
+- [x] Philox4x32-10 deterministic RNG adapter (`PHILOX4X32_10_V1`, golden vectors)
 - [ ] Durable job lifecycle в PostgreSQL
 - [ ] Bounded worker pool + leases / checkpoints
 - [ ] Partition-independent trial reproducibility
