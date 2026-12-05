@@ -48,10 +48,14 @@ slot_lab/
 
 ```bash
 cd backend
-go run ./cmd/slotlab -addr 127.0.0.1:8080
+go run ./cmd/slotlab -addr 127.0.0.1:8080 -data-dir data
 ```
 
-Откройте http://127.0.0.1:8080 — каталог reference-моделей, новая сессия (10 000 VC), Spin.
+Откройте http://127.0.0.1:8080 — вкладки Emulator / Math Lab, каталог reference-моделей, новая сессия (10 000 VC), Spin.
+
+Опционально private lab: `-gate-token SECRET` (или `SLOT_LAB_GATE_TOKEN`) — тогда UI поле Lab token / заголовок `X-Lab-Token`.
+
+Durable Monte Carlo jobs пишутся в `data/simulation-jobs/` и поднимаются после рестарта процесса.
 
 Проверка API из консоли:
 
@@ -65,6 +69,12 @@ curl http://127.0.0.1:8080/api/v1/catalog
 ```bash
 cd backend
 go test ./internal/... -short
+```
+
+Release gates (Windows):
+
+```powershell
+powershell -File scripts/release-gates.ps1
 ```
 
 Полный golden Scatter (1 000 000 остановок):
@@ -108,9 +118,9 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 | 1 | Mathematical Core foundation | Done |
 | 2 | Persistence + Model Builder lifecycle | In progress (2A done; PG DDL skeleton) |
 | 3 | Math Lab analytical workflow | Done (exact 3×3/3×5 + volatility + reports) |
-| 4 | Simulation jobs + Monte Carlo | In progress (in-memory jobs/pool; PG durable later) |
+| 4 | Simulation jobs + Monte Carlo | In progress (file-durable jobs; PG later) |
 | 5 | Slot Emulator | Done (MVP HTTP + browser UI) |
-| 6 | Product integration + hardening | In progress (static Math Lab UI, compare, obs) |
+| 6 | Product integration + hardening | In progress (gate token, rate limits, release gates) |
 | 7 | Advanced mathematical features | Backlog (вне v1) |
 
 ### Phase 0 — Specification and mathematical baseline
@@ -161,6 +171,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 
 - [x] Philox4x32-10 deterministic RNG adapter (`PHILOX4X32_10_V1`, golden vectors)
 - [ ] Durable job lifecycle в PostgreSQL
+- [x] File-backed durable jobs + resume from checkpoint (`-data-dir`, exact accumulators)
 - [x] In-memory async simulation jobs (`POST/GET/cancel /simulation-jobs`, progress polling)
 - [x] Bounded worker pool + leases / checkpoints (in-memory JobService)
 - [x] Partition-independent trial reproducibility (in-memory `RunTrials` + sync `POST /simulations`)
@@ -184,7 +195,9 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 - [x] Emulator UI (static)
 - [x] Export/import декларативных definitions (`GET …/export`, `POST /imports`)
 - [x] Observability basics (`/api/health` build/uptime/requests) + security headers
-- [ ] Restore drills / release gates / durable PG jobs
+- [x] Optional lab gate token + rate limits on expensive POST
+- [x] Release gates script (`scripts/release-gates.ps1`) + file-job restore drill
+- [ ] Durable PG jobs / restore drills against PostgreSQL
 
 ### Phase 7 — Advanced mathematical features (backlog)
 

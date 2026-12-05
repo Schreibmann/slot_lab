@@ -1,0 +1,23 @@
+﻿# SLOT LAB release gates (stdlib / existing module only — no installs).
+# Run from repo root: powershell -File scripts/release-gates.ps1
+
+$ErrorActionPreference = "Stop"
+Set-Location (Join-Path $PSScriptRoot "..\backend")
+
+Write-Host "== gate: go test ./internal/... -short =="
+go test ./internal/... -short -count=1
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+Write-Host "== gate: go test simulation resume =="
+go test ./internal/app/simulation -run TestFileJobStoreResumesFromCheckpoint -count=1
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+Write-Host "== gate: go test http hardening =="
+go test ./internal/adapt/http -run "TestHealth|TestGateToken" -count=1
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+Write-Host "== gate: go build ./cmd/slotlab =="
+go build -o slotlab.exe ./cmd/slotlab
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+Write-Host "release gates: PASS"
