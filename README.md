@@ -29,7 +29,11 @@
 ```text
 slot_lab/
 ├── backend/                 # Go-модуль slotlab
-│   └── internal/mathcore/   # чистое математическое ядро (без I/O)
+│   ├── cmd/slotlab/         # HTTP-сервер + UI
+│   └── internal/
+│       ├── mathcore/        # математическое ядро
+│       ├── app/             # use cases (authoring, emulator)
+│       └── adapt/http/      # API + static UI
 ├── docs/
 │   ├── specs/               # нормативные контракты продукта (EN)
 │   └── superpowers/         # system design и implementation plans
@@ -40,12 +44,30 @@ slot_lab/
 
 Требуется **Go 1.22+** (проверено на Go 1.27).
 
+### Эмулятор в браузере
+
 ```bash
 cd backend
-go test ./internal/mathcore -short
+go run ./cmd/slotlab -addr 127.0.0.1:8080
 ```
 
-Полный golden-тест распределения Scatter (перебор 1 000 000 остановок):
+Откройте http://127.0.0.1:8080 — каталог reference-моделей, новая сессия (10 000 VC), Spin.
+
+Проверка API из консоли:
+
+```bash
+curl http://127.0.0.1:8080/api/health
+curl http://127.0.0.1:8080/api/v1/catalog
+```
+
+### Тесты
+
+```bash
+cd backend
+go test ./internal/... -short
+```
+
+Полный golden Scatter (1 000 000 остановок):
 
 ```bash
 cd backend
@@ -87,7 +109,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 | 2 | Persistence + Model Builder lifecycle | In progress (2A domain/memory; PG deferred) |
 | 3 | Math Lab analytical workflow | In progress (exact 3×5 analysis) |
 | 4 | Simulation jobs + Monte Carlo | Todo |
-| 5 | Slot Emulator | Todo |
+| 5 | Slot Emulator | In progress (MVP HTTP + browser UI) |
 | 6 | Product integration + hardening | Todo |
 | 7 | Advanced mathematical features | Backlog (вне v1) |
 
@@ -120,8 +142,10 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 - [x] Model Version + publication / withdrawal
 - [x] Clone draft (+ provenance)
 - [x] Application use cases (`internal/app/authoring`) — без HTTP
+- [x] HTTP API эмулятора (каталог / сессии / spin) — MVP
 - [ ] HTTP API для authoring
 - [ ] Built-in templates
+- [ ] PostgreSQL persistence (можно подключать — install разрешён)
 
 ### Phase 3 — Math Lab analytical workflow
 
@@ -143,11 +167,12 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 
 ### Phase 5 — Slot Emulator
 
-- [ ] Catalog опубликованных версий
-- [ ] Session pin + `SESSION_INITIAL_VC_GRANT`
-- [ ] Immutable VC ledger + balance projection
-- [ ] Paid rounds / feature spins, idempotency
+- [x] Catalog reference-версий (in-memory bootstrap)
+- [x] Session + стартовый VC grant (10 000) + spin через shared mathcore
+- [x] Browser UI на http://127.0.0.1:8080 (`go run ./cmd/slotlab`)
+- [ ] Immutable VC ledger (append-only) + idempotency keys
 - [ ] History и read-only replay
+- [ ] Preview sessions из draft snapshot
 
 ### Phase 6 — Product integration and hardening
 

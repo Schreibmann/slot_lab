@@ -1,0 +1,153 @@
+package httpapi
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+	chimw "github.com/go-chi/chi/v5/middleware"
+
+	"slotlab/internal/app/emulator"
+	"slotlab/internal/domain/authoring"
+	domem "slotlab/internal/domain/emulator"
+)
+
+type Server struct {
+	emu *emulator.Service
+}
+
+func NewServer(emu *emulator.Service) http.Handler {
+	s := &Server{emu: emu}
+	r := chi.NewRouter()
+	r.Use(chimw.RequestID)
+	r.Use(chimw.RealIP)
+	r.Use(chimw.Logger)
+	r.Use(chimw.Recoverer)
+
+	r.Get("/api/health", s.health)
+	r.Get("/api/v1/catalog", s.listCatalog)
+	r.Post("/api/v1/sessions", s.createSession)
+	r.Get("/api/v1/sessions/{id}", s.getSession)
+	r.Post("/api/v1/sessions/{id}/spins", s.spin)
+
+	static := staticFS()
+	r.Get("/", func(w http.ResponseWriter, req *http.Request) {
+		serveStaticFile(w, req, static, "index.html")
+	})
+	r.Get("/styles.css", func(w http.ResponseWriter, req *http.Request) {
+		serveStaticFile(w, req, static, "styles.css")
+	})
+	r.Get("/app.js", func(w http.ResponseWriter, req *http.Request) {
+		serveStaticFile(w, req, static, "app.js")
+	})
+	return r
+}
+
+func serveStaticFile(w http.ResponseWriter, _ *http.Request, fsys fs.FS, name string) {
+	data, err := fs.ReadFile(fsys, name)
+	if err != nil {
+		http.Error(w, "not found", http.StatusNotFound)
+		return
+	}
+	switch {
+	case len(name) >= 4 && name[len(name)-4:] == ".css":
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	case len(name) >= 3 && name[len(name)-3:] == ".js":
+		w.Header().Set("Content-Type", "application/javascript; charset=utf-8")
+	default:
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	}
+	_, _ = w.Write(data)
+}
+
+func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+func (s *Server) listCatalog(w http.ResponseWriter, _ *http.Request) {
+	items := s.emu.ListCatalog()
+	out := make([]map[string]string, 0, len(items))
+	for _, e := range items {
+		out = append(out, map[string]string{
+			"version_id":    string(e.VersionID),
+			"model_id":      string(e.ModelID),
+			"label":         e.Label,
+			"profile_id":    e.ProfileID,
+			"mode":          string(e.Mode),
+			"geometry":      formatGeo(e.Geometry.ReelCount, e.Geometry.VisibleRows),
+			"content_hash":  e.ContentHash,
+		})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": out})
+}
+
+func formatGeo(reels, rows int) string {
+	return fmt.Sprintf("%dx%d", reels, rows)
+}
+
+type createSessionReq struct {
+	VersionID string `json:"version_id"`
+}
+
+func (s *Server) createSession(w http.ResponseWriter, r *http.Request) {
+	var req createSessionReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.VersionID == "" {
+		writeErr(w, http.StatusBadRequest, "version_id required")
+		return
+	}
+	sess, err := s.emu.CreateSession(authoring.VersionID(req.VersionID))
+	if err != nil {
+		mapErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, s.emu.SessionDTO(sess))
+}
+
+func (s *Server) getSession(w http.ResponseWriter, r *http.Request) {
+	id := domem.SessionID(chi.URLParam(r, "id"))
+	sess, err := s.emu.GetSession(id)
+	if err != nil {
+		mapErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.emu.SessionDTO(sess))
+}
+
+func (s *Server) spin(w http.ResponseWriter, r *http.Request) {
+	id := domem.SessionID(chi.URLParam(r, "id"))
+	sess, round, err := s.emu.Spin(id)
+	if err != nil {
+		mapErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"session": s.emu.SessionDTO(sess),
+		"round":   round,
+	})
+}
+
+func mapErr(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, domem.ErrNotFound):
+		writeErr(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, domem.ErrInsufficientBalance):
+		writeErr(w, http.StatusConflict, err.Error())
+	case errors.Is(err, domem.ErrSessionClosed):
+		writeErr(w, http.StatusConflict, err.Error())
+	default:
+		writeErr(w, http.StatusInternalServerError, err.Error())
+	}
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+func writeErr(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]string{"error": msg})
+}
