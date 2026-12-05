@@ -39,7 +39,7 @@ main {
 h1 { margin: 0 0 0.4rem; font-size: 2rem; }
 .lead { color: var(--muted); margin: 0 0 1.5rem; }
 
-.controls, .hud, .log, .reels {
+.controls, .hud, .log, .reels, .history, .ledger {
   background: color-mix(in srgb, var(--panel) 92%, black);
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -125,7 +125,12 @@ button:disabled {
 .cell.scatter { color: #ffd166; }
 .cell.wild { color: var(--win); }
 
-.log h2 { margin: 0 0 0.6rem; font-size: 1rem; color: var(--muted); font-weight: 600; }
+.log h2, .history h2, .ledger h2 {
+  margin: 0 0 0.6rem;
+  font-size: 1rem;
+  color: var(--muted);
+  font-weight: 600;
+}
 pre {
   margin: 0;
   white-space: pre-wrap;
@@ -133,6 +138,48 @@ pre {
   font-size: 0.85rem;
   line-height: 1.45;
   color: var(--text);
+}
+
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.history-list li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.history-list li.empty {
+  display: block;
+  border-style: dashed;
+}
+
+.history-list button {
+  padding: 0.35rem 0.55rem;
+  font-size: 0.78rem;
+}
+
+.history-list code {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.history-list strong {
+  color: var(--win);
+  justify-self: end;
 }
 
 .error {
