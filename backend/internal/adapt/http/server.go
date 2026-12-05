@@ -40,6 +40,7 @@ func NewServer(emu *emulator.Service, auth *appauth.Service) http.Handler {
 	r.Get("/api/v1/sessions/{id}/rounds/{roundID}", s.getRound)
 	r.Post("/api/v1/sessions/{id}/spins", s.spin)
 	s.registerAuthoringRoutes(r)
+	s.registerSimulationRoutes(r)
 
 	static := staticFS()
 	r.Get("/", func(w http.ResponseWriter, req *http.Request) {
