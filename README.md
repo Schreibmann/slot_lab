@@ -173,7 +173,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 - [x] Immutable VC ledger (append-only) + idempotency keys
 - [x] History и read-only replay (`/rounds`, `/ledger`, replay по round id)
 - [x] Auto-spin (~500 ms) + session biggest win tracking
-- [ ] Preview sessions из draft snapshot
+- [x] Preview sessions из draft snapshot (`PREVIEW`, `/preview-snapshots`, `/preview-sessions`)
 
 ### Phase 6 — Product integration and hardening
 
