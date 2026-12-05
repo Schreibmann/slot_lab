@@ -229,14 +229,14 @@ export function ModelBuilder() {
     setError('')
     try {
       if (workspace.published && workspace.versionId) {
-        window.location.href = `/?version=${encodeURIComponent(workspace.versionId)}`
+        window.location.href = `/play/?version=${encodeURIComponent(workspace.versionId)}`
         return
       }
       if (!workspace.snapshot) {
         setError('Сначала пройдите проверку — тогда можно играть в preview.')
         return
       }
-      window.location.href = `/?snapshot=${encodeURIComponent(workspace.snapshot.id)}`
+      window.location.href = `/play/?snapshot=${encodeURIComponent(workspace.snapshot.id)}`
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -290,9 +290,11 @@ export function ModelBuilder() {
             />
           </label>
           <p className="nav-links">
-            <a href="/">Эмулятор</a>
+            <a href="/play/">Эмулятор</a>
             <span aria-hidden="true">·</span>
             <a href="/builder/">Конструктор</a>
+            <span aria-hidden="true">·</span>
+            <a href="/lab/">Math Lab</a>
           </p>
         </div>
       </header>

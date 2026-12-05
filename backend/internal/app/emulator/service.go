@@ -46,6 +46,7 @@ type sessionState struct {
 	rounds  []emulator.RoundView
 	idem    map[string]emulator.RoundView
 	rules   mathcore.RuleBook
+	symbols []mathcore.SymbolMeta
 }
 
 type Service struct {
@@ -294,6 +295,7 @@ func (s *Service) openSession(in sessionOpenInput) (emulator.Session, []emulator
 		rounds:  nil,
 		idem:    make(map[string]emulator.RoundView),
 		rules:   mathcore.RuleBookFromDefinition(in.def),
+		symbols: append([]mathcore.SymbolMeta(nil), in.def.Symbols...),
 	}
 	s.sessions[sess.ID] = st
 	s.persistLocked(st)
@@ -486,6 +488,22 @@ func toSpinView(sp mathcore.SpinResult, roundIndex int64) emulator.SpinView {
 			grid[r][y] = string(sym)
 		}
 	}
+	var wins []emulator.WinView
+	if len(sp.StandardWins) > 0 {
+		wins = make([]emulator.WinView, len(sp.StandardWins))
+		for i, w := range sp.StandardWins {
+			wins[i] = emulator.WinView{
+				LineIndex: w.LineIndex,
+				Rows:      w.Rows,
+				Symbol:    string(w.Symbol),
+				Award:     w.Award.Display(4),
+			}
+		}
+	}
+	scatterAward := ""
+	if sp.ScatterAward.Sign() > 0 {
+		scatterAward = sp.ScatterAward.Display(4)
+	}
 	return emulator.SpinView{
 		RoundIndex:   roundIndex,
 		Stops:        sp.Stops,
@@ -495,7 +513,51 @@ func toSpinView(sp mathcore.SpinResult, roundIndex int64) emulator.SpinView {
 		SpinPayout:   sp.SpinPayout.Display(4),
 		Phase:        sp.Phase,
 		FreeSpins:    sp.FreeSpinsGrant,
+		Wins:         wins,
+		ScatterAward: scatterAward,
 	}
+}
+
+// Presentation returns render data (strips, lines, symbols) for a live session.
+func (s *Service) Presentation(id emulator.SessionID) (emulator.Presentation, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st, ok := s.sessions[id]
+	if !ok {
+		return emulator.Presentation{}, emulator.ErrNotFound
+	}
+	sess := st.session
+	var strips [3][]string
+	for r := 0; r < 3; r++ {
+		strips[r] = make([]string, len(sess.Strips[r]))
+		for i, sym := range sess.Strips[r] {
+			strips[r][i] = string(sym)
+		}
+	}
+	meta := st.symbols
+	if len(meta) == 0 {
+		meta = mathcore.DefaultSymbolCatalog()
+	}
+	symbols := make([]emulator.PresentationSym, 0, len(meta))
+	for _, m := range meta {
+		symbols = append(symbols, emulator.PresentationSym{ID: string(m.ID), Label: m.Label, Role: m.Role})
+	}
+	lines := sess.Lines
+	if lines == nil {
+		lines = [][3]int{}
+	}
+	return emulator.Presentation{
+		SessionID: sess.ID,
+		Geometry: emulator.PresentationGeo{
+			ReelCount:   sess.Geometry.ReelCount,
+			VisibleRows: sess.Geometry.VisibleRows,
+		},
+		Mode:         string(sess.Mode),
+		Lines:        append([][3]int(nil), lines...),
+		Strips:       strips,
+		Symbols:      symbols,
+		StakePerSpin: sess.StakePerSpin.Display(4),
+	}, nil
 }
 
 func (s *Service) SessionDTO(sess emulator.Session) map[string]string {

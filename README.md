@@ -11,7 +11,7 @@
 - **Конструктор модели (`/builder/`)** — визуальный UI на русском без JSON: шаблон → барабаны/линии/выплаты → проверка → шансы → публикация → играть
 - **Math Lab API** — черновики, snapshot, валидация, версии, публикация
 - **Общее математическое ядро** — одна реализация для игры, exact analysis и симуляций
-- **Эмулятор** — сессии на опубликованных версиях, ledger VC, idempotent spins
+- **Графический эмулятор (`/play/`)** — анимированные барабаны на PixiJS (WebGL), линии/пути выигрышей, бесплатные вращения, крупные выигрыши; результат каждого спина считает сервер (ledger VC, idempotent spins)
 - **Эксперименты** — durable jobs, детерминированный Philox RNG, воспроизводимость
 - Геометрии **3×5** и **3×3**, режимы **Paylines** и **All Ways**
 
@@ -20,7 +20,7 @@
 | Слой | Технология |
 |---|---|
 | Backend / ядро | Go (модульный монолит) |
-| Frontend | Static Emulator + React Model Builder (`/builder/`) |
+| Frontend | React + Vite: эмулятор `/play/` (PixiJS 8, SVG-символы из кода) и Model Builder `/builder/`; старый static Math Lab на `/lab/` |
 | БД | PostgreSQL (pgx runtime; fallback memory+file) |
 | Деплой v1 | Один узел, workers в том же процессе |
 | Доступ v1 | Private lab (localhost / gate token) |
@@ -56,9 +56,17 @@ go run ./cmd/slotlab -addr 127.0.0.1:8080 -data-dir data -database-url "postgres
 
 Без `-database-url` / `DATABASE_URL` — in-memory authoring + file job store в `-data-dir`.
 
-Откройте http://127.0.0.1:8080 (эмулятор) и http://127.0.0.1:8080/builder/ (React Model Builder).
+Маршруты:
 
-Пересборка Builder: `cd frontend && npm run build` (артефакт `frontend/dist` раздаётся Go-сервером).
+| URL | Что открывается |
+|---|---|
+| http://127.0.0.1:8080/play/ | Графический эмулятор (`/` перенаправляет сюда); deep-link `?version=` / `?snapshot=` |
+| http://127.0.0.1:8080/builder/ | Конструктор модели |
+| http://127.0.0.1:8080/lab/ | Старый static Math Lab (текстовый эмулятор, отчёты) |
+
+Сборка и тесты фронтенда: `cd frontend && npm run build && npm test` (артефакт `frontend/dist` раздаётся Go-сервером).
+
+Управление в эмуляторе: «Крутить» или пробел; повторное нажатие (или клик по барабанам) — быстрая остановка; «Авто» — автоигра до остановки или нехватки баланса; «Турбо» — короткие анимации. При `prefers-reduced-motion` анимации укорачиваются, без размытия и частиц.
 
 Опционально private lab: `-gate-token SECRET` (или `SLOT_LAB_GATE_TOKEN`) — тогда UI поле Lab token / заголовок `X-Lab-Token`.
 
@@ -200,6 +208,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 - [x] Declarative paytable/features в `ModelDefinition` + RuleBook в evaluators
 - [x] Math Lab panels / сравнение отчётов (static UI + compare API)
 - [x] Emulator UI (static) + deep-link `?snapshot=` / `?version=` из Builder
+- [x] Графический эмулятор `/play/` (PixiJS + React): анимация барабанов, линии/пути, FS, крупные выигрыши, автоспин, турбо, повтор раунда
 - [x] Export/import декларативных definitions (`GET …/export`, `POST /imports`)
 - [x] Observability basics (`/api/health` build/uptime/requests) + security headers
 - [x] Optional lab gate token + rate limits on expensive POST
