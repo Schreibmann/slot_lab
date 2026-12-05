@@ -46,10 +46,12 @@ type Session struct {
 	Mode           mathcore.EvalMode
 	Lines          [][3]int
 	Strips         [3][]mathcore.Symbol
-	PayoutScale    mathcore.Rat
-	RoundCount     int64
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	PayoutScale       mathcore.Rat
+	RoundCount        int64
+	BiggestWin        mathcore.Rat
+	BiggestWinRoundID RoundID
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
 }
 
 type LedgerEntry struct {

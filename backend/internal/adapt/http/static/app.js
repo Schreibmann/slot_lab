@@ -1,10 +1,21 @@
 const el = (id) => document.getElementById(id);
 
+const AUTO_SPIN_DELAY_MS = 500;
+
 let sessionId = null;
+let autoSpinning = false;
+let autoTimer = null;
+let spinInFlight = false;
 
 function newIdempotencyKey() {
   if (crypto.randomUUID) return crypto.randomUUID();
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => {
+    autoTimer = setTimeout(resolve, ms);
+  });
 }
 
 async function api(path, opts = {}) {
@@ -30,13 +41,31 @@ function showError(msg) {
   box.textContent = msg;
 }
 
+function setAutoSpin(active) {
+  autoSpinning = active;
+  const btn = el("btn-auto");
+  btn.setAttribute("aria-pressed", active ? "true" : "false");
+  btn.textContent = active ? "Стоп" : "Авто";
+  btn.classList.toggle("active", active);
+  if (!active && autoTimer) {
+    clearTimeout(autoTimer);
+    autoTimer = null;
+  }
+}
+
+function stopAutoSpin() {
+  setAutoSpin(false);
+}
+
 function renderSession(session) {
   el("balance").textContent = session.balance + " VC";
   el("stake").textContent = session.stake_per_spin + " VC";
   el("rounds").textContent = session.round_count;
+  el("biggest-win").textContent = (session.biggest_win || "0.0000") + " VC";
   el("session-id").textContent = session.id;
   sessionId = session.id;
-  el("btn-spin").disabled = false;
+  el("btn-spin").disabled = autoSpinning;
+  el("btn-auto").disabled = false;
 }
 
 function renderGrid(grid) {
@@ -74,7 +103,7 @@ function renderRound(round) {
   ].join("\n");
 }
 
-function renderRounds(items) {
+function renderRounds(items, biggestWinRoundId) {
   const list = el("rounds-list");
   list.innerHTML = "";
   const ordered = (items || []).slice().reverse();
@@ -84,9 +113,12 @@ function renderRounds(items) {
   }
   for (const round of ordered) {
     const li = document.createElement("li");
+    if (biggestWinRoundId && round.id === biggestWinRoundId) {
+      li.classList.add("biggest");
+    }
     li.innerHTML = `<button type="button" data-round="${round.id}">#${round.round_index}</button>` +
       `<span>net ${round.net_result}</span>` +
-      `<span>bal ${round.balance_after}</span>`;
+      `<span>pay ${round.total_payout}</span>`;
     list.appendChild(li);
   }
 }
@@ -109,13 +141,15 @@ function renderLedger(items) {
   }
 }
 
+let lastBiggestWinRoundId = "";
+
 async function refreshHistory() {
   if (!sessionId) return;
   const [rounds, ledger] = await Promise.all([
     api(`/api/v1/sessions/${sessionId}/rounds`),
     api(`/api/v1/sessions/${sessionId}/ledger`),
   ]);
-  renderRounds(rounds.items);
+  renderRounds(rounds.items, lastBiggestWinRoundId);
   renderLedger(ledger.items);
 }
 
@@ -132,31 +166,78 @@ async function loadCatalog() {
 }
 
 async function newSession() {
+  stopAutoSpin();
   showError("");
   const version_id = el("catalog").value;
   const data = await api("/api/v1/sessions", {
     method: "POST",
     body: JSON.stringify({ version_id }),
   });
+  lastBiggestWinRoundId = data.session.biggest_win_round_id || "";
   renderSession(data.session);
   renderLedger(data.ledger || []);
   renderRounds([]);
   el("reels").innerHTML = "";
-  el("round-log").textContent = "Сессия создана. Нажмите Spin.";
+  el("round-log").textContent = "Сессия создана. Нажмите Spin или Авто.";
+}
+
+async function spinOnce() {
+  if (!sessionId || spinInFlight) return null;
+  spinInFlight = true;
+  try {
+    const key = newIdempotencyKey();
+    const data = await api(`/api/v1/sessions/${sessionId}/spins`, {
+      method: "POST",
+      headers: { "Idempotency-Key": key },
+      body: JSON.stringify({ idempotency_key: key }),
+    });
+    lastBiggestWinRoundId = data.session.biggest_win_round_id || "";
+    renderSession(data.session);
+    renderRound(data.round);
+    await refreshHistory();
+    return data;
+  } finally {
+    spinInFlight = false;
+  }
 }
 
 async function spin() {
   showError("");
+  if (!sessionId || autoSpinning) return;
+  await spinOnce();
+}
+
+async function autoSpinLoop() {
+  while (autoSpinning) {
+    try {
+      showError("");
+      await spinOnce();
+    } catch (err) {
+      showError(err.message);
+      stopAutoSpin();
+      el("btn-spin").disabled = !sessionId;
+      break;
+    }
+    if (!autoSpinning) break;
+    await sleep(AUTO_SPIN_DELAY_MS);
+  }
+  el("btn-spin").disabled = !sessionId;
+}
+
+function toggleAutoSpin() {
   if (!sessionId) return;
-  const key = newIdempotencyKey();
-  const data = await api(`/api/v1/sessions/${sessionId}/spins`, {
-    method: "POST",
-    headers: { "Idempotency-Key": key },
-    body: JSON.stringify({ idempotency_key: key }),
+  if (autoSpinning) {
+    stopAutoSpin();
+    el("btn-spin").disabled = false;
+    return;
+  }
+  setAutoSpin(true);
+  el("btn-spin").disabled = true;
+  autoSpinLoop().catch((e) => {
+    showError(e.message);
+    stopAutoSpin();
+    el("btn-spin").disabled = !sessionId;
   });
-  renderSession(data.session);
-  renderRound(data.round);
-  await refreshHistory();
 }
 
 async function openRound(roundId) {
@@ -171,6 +252,9 @@ el("btn-session").addEventListener("click", () => {
 });
 el("btn-spin").addEventListener("click", () => {
   spin().catch((e) => showError(e.message));
+});
+el("btn-auto").addEventListener("click", () => {
+  toggleAutoSpin();
 });
 el("rounds-list").addEventListener("click", (ev) => {
   const btn = ev.target.closest("button[data-round]");

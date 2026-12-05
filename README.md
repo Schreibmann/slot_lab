@@ -172,6 +172,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 - [x] Browser UI на http://127.0.0.1:8080 (`go run ./cmd/slotlab`)
 - [x] Immutable VC ledger (append-only) + idempotency keys
 - [x] History и read-only replay (`/rounds`, `/ledger`, replay по round id)
+- [x] Auto-spin (~500 ms) + session biggest win tracking
 - [ ] Preview sessions из draft snapshot
 
 ### Phase 6 — Product integration and hardening

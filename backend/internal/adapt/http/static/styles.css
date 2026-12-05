@@ -86,6 +86,11 @@ button:disabled {
   cursor: not-allowed;
 }
 
+#btn-auto.active {
+  background: #c45c26;
+  color: #fff8f0;
+}
+
 .hud {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -180,6 +185,15 @@ pre {
 .history-list strong {
   color: var(--win);
   justify-self: end;
+}
+
+.history-list li.biggest {
+  border-color: color-mix(in srgb, var(--win) 55%, var(--line));
+  background: color-mix(in srgb, var(--win) 10%, transparent);
+}
+
+#biggest-win {
+  color: var(--win);
 }
 
 .error {
