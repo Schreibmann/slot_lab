@@ -59,11 +59,25 @@ export function ratToDecimal(r: WireRat, digits = 6): string {
   return v.toFixed(digits).replace(/\.?0+$/, '') || '0'
 }
 
+/** True while the user may still be typing a decimal (e.g. "0." or "1,5"). */
+export function isDecimalTyping(text: string): boolean {
+  return /^-?\d*[.,]?\d*$/.test(text.trim())
+}
+
 export function decimalToRat(text: string): WireRat | null {
   const trimmed = text.trim().replace(',', '.')
-  if (!trimmed) return null
+  if (!trimmed || trimmed === '-' || trimmed === '.') return null
+  // Incomplete trailing separator — keep typing, do not commit yet.
+  if (trimmed.endsWith('.')) return null
   if (/^-?\d+$/.test(trimmed)) {
     return { num: Number(trimmed), den: 1 }
+  }
+  const leadingDot = /^(-?)(\.\d+)$/.exec(trimmed)
+  if (leadingDot) {
+    const sign = leadingDot[1] === '-' ? -1 : 1
+    const frac = leadingDot[2].slice(1)
+    const den = 10 ** frac.length
+    return { num: sign * Number(frac), den }
   }
   const m = /^(-?)(\d+)\.(\d+)$/.exec(trimmed)
   if (!m) return null
@@ -72,6 +86,7 @@ export function decimalToRat(text: string): WireRat | null {
   const frac = m[3]
   const den = 10 ** frac.length
   const num = sign * (Number(whole) * den + Number(frac))
+  if (!Number.isFinite(num) || !Number.isFinite(den) || den === 0) return null
   return { num, den }
 }
 

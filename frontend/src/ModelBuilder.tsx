@@ -32,23 +32,6 @@ type Workspace = {
   published: boolean
 }
 
-function plainChances(metrics: Record<string, unknown>): string {
-  const lines: string[] = []
-  const rtp = metrics.theoretical_rtp_scaled ?? metrics.raw_rtp
-  const vol = metrics.base_return_coef_of_variation ?? metrics.base_return_std_dev_x
-  const hit = metrics.any_base_hit_prob
-  if (rtp !== undefined) lines.push(`Возврат игроку: ${String(rtp)}`)
-  if (vol !== undefined) lines.push(`Изменчивость: ${String(vol)}`)
-  if (hit !== undefined) lines.push(`Как часто бывает выигрыш: ${String(hit)}`)
-  if (lines.length === 0) {
-    return Object.keys(metrics)
-      .sort()
-      .map((k) => `${k}: ${JSON.stringify(metrics[k])}`)
-      .join('\n')
-  }
-  return `${lines.join('\n')}\n\n(подробные метрики лаборатории скрыты в блоке «Подробности»)`
-}
-
 export function ModelBuilder() {
   const [templates, setTemplates] = useState<Template[]>([])
   const [section, setSection] = useState<BuilderSectionId>('start')
@@ -261,10 +244,28 @@ export function ModelBuilder() {
     }
   }
 
+  const hasWorkspace = Boolean(workspace && builder)
   const localIssues = builder ? validateBuilderLocal(builder) : []
-  const canCheck = Boolean(workspace && builder && localIssues.length === 0)
+  const canCheck = Boolean(hasWorkspace && localIssues.length === 0)
   const canAnalyze = Boolean(workspace?.snapshot && workspace.validation?.status === 'PASSED')
+  const canPublish = Boolean(hasWorkspace && workspace?.validation?.status === 'PASSED' && !dirty)
   const canPlay = Boolean(workspace?.snapshot || (workspace?.published && workspace.versionId))
+  const activeSection = hasWorkspace ? section : 'start'
+  const emptyModel: BuilderModel = {
+    schemaVersion: '1',
+    profileId: '',
+    geometry: { reelCount: 3, visibleRows: 3 },
+    mode: 'PAYLINES',
+    symbols: [],
+    stripCounts: [{}, {}, {}],
+    lines: [],
+    paytable: {},
+    scatterTiers: [],
+    freeSpinStandardMult: 2,
+    allowScatterRetrigger: false,
+    payoutScale: { num: 1, den: 1 },
+    capabilities: [],
+  }
 
   return (
     <div className="builder-shell">
@@ -298,96 +299,62 @@ export function ModelBuilder() {
 
       <div className="builder-layout">
         <nav className="section-nav" aria-label="Секции конструктора">
-          {SECTION_NAV.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={section === item.id ? 'nav-item on' : 'nav-item'}
-              onClick={() => setSection(item.id)}
-            >
-              {item.label}
-            </button>
-          ))}
+          {SECTION_NAV.map((item) => {
+            const locked = !hasWorkspace && item.id !== 'start'
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={activeSection === item.id ? 'nav-item on' : 'nav-item'}
+                disabled={locked}
+                title={locked ? 'Сначала выберите тип игры на «Старт»' : undefined}
+                onClick={() => setSection(item.id)}
+              >
+                {item.label}
+              </button>
+            )
+          })}
         </nav>
 
         <main className="builder-main">
-          {builder && section !== 'start' ? (
-            <SectionBody
-              section={section}
-              model={builder}
-              onChange={markEdited}
-              modelName={modelName}
-              onNameChange={(name) => {
-                setModelName(name)
-                setDirty(true)
-              }}
-              templates={templates}
-              onCreateFromTemplate={(id) => void createFromTemplate(id)}
-              localIssues={localIssues}
-              validationMessages={workspace?.validation?.messages || []}
-              validationStatus={workspace?.validation?.status || ''}
-              analysisText={workspace?.analysis ? plainChances(workspace.analysis.metrics || {}) : ''}
-              onSave={() => void saveDraft()}
-              onCheck={() => void checkModel()}
-              onAnalyze={() => void analyzeChances()}
-              onPublish={() => void publishModel()}
-              onPlay={() => void playModel()}
-              busy={busy}
-              canCheck={canCheck}
-              canAnalyze={canAnalyze}
-              canPublish={Boolean(workspace?.validation?.status === 'PASSED' && !dirty)}
-              canPlay={canPlay}
-              analyzeHint={
-                builder.geometry.visibleRows === 5
-                  ? 'Точный расчёт для 3×5 может занять около минуты. Не закрывайте вкладку.'
-                  : 'Точный расчёт по всем комбинациям остановок барабанов.'
-              }
-            />
-          ) : (
-            <SectionBody
-              section="start"
-              model={
-                builder || {
-                  schemaVersion: '1',
-                  profileId: '',
-                  geometry: { reelCount: 3, visibleRows: 3 },
-                  mode: 'PAYLINES',
-                  symbols: [],
-                  stripCounts: [{}, {}, {}],
-                  lines: [],
-                  paytable: {},
-                  scatterTiers: [],
-                  freeSpinStandardMult: 2,
-                  allowScatterRetrigger: false,
-                  payoutScale: { num: 1, den: 1 },
-                  capabilities: [],
-                }
-              }
-              onChange={markEdited}
-              modelName={modelName}
-              onNameChange={setModelName}
-              templates={templates}
-              onCreateFromTemplate={(id) => void createFromTemplate(id)}
-              localIssues={[]}
-              validationMessages={[]}
-              validationStatus=""
-              analysisText=""
-              onSave={() => void saveDraft()}
-              onCheck={() => void checkModel()}
-              onAnalyze={() => void analyzeChances()}
-              onPublish={() => void publishModel()}
-              onPlay={() => void playModel()}
-              busy={busy}
-              canCheck={false}
-              canAnalyze={false}
-              canPublish={false}
-              canPlay={false}
-              analyzeHint=""
-            />
-          )}
+          <SectionBody
+            section={activeSection}
+            model={builder || emptyModel}
+            onChange={markEdited}
+            modelName={modelName}
+            onNameChange={(name) => {
+              setModelName(name)
+              if (hasWorkspace) setDirty(true)
+            }}
+            templates={templates}
+            onCreateFromTemplate={(id) => void createFromTemplate(id)}
+            localIssues={localIssues}
+            validationMessages={workspace?.validation?.messages || []}
+            validationStatus={workspace?.validation?.status || ''}
+            analysisMetrics={workspace?.analysis?.metrics || null}
+            onSave={() => void saveDraft()}
+            onCheck={() => void checkModel()}
+            onAnalyze={() => void analyzeChances()}
+            onPublish={() => void publishModel()}
+            onPlay={() => void playModel()}
+            busy={busy}
+            canCheck={canCheck}
+            canAnalyze={canAnalyze}
+            canPublish={canPublish}
+            canPlay={canPlay}
+            analyzeHint={
+              builder?.geometry.visibleRows === 5
+                ? 'Точный расчёт для 3×5 может занять около минуты. Не закрывайте вкладку.'
+                : 'Точный расчёт по всем комбинациям остановок барабанов.'
+            }
+            hasWorkspace={hasWorkspace}
+          />
 
           <div className="flow-actions">
-            <button type="button" disabled={busy || !workspace || !builder} onClick={() => void saveDraft()}>
+            {!hasWorkspace ? (
+              <p className="hint flow-actions__lock">Выберите шаблон на «Старт», чтобы разблокировать действия.</p>
+            ) : null}
+            <button type="button" disabled={busy || !hasWorkspace} onClick={() => void saveDraft()}>
               Сохранить
             </button>
             <button type="button" disabled={busy || !canCheck} onClick={() => void checkModel()}>
@@ -396,11 +363,7 @@ export function ModelBuilder() {
             <button type="button" disabled={busy || !canAnalyze} onClick={() => void analyzeChances()}>
               Посчитать шансы
             </button>
-            <button
-              type="button"
-              disabled={busy || workspace?.validation?.status !== 'PASSED' || dirty}
-              onClick={() => void publishModel()}
-            >
+            <button type="button" disabled={busy || !canPublish} onClick={() => void publishModel()}>
               Опубликовать
             </button>
             <button type="button" disabled={busy || !canPlay} onClick={() => void playModel()}>

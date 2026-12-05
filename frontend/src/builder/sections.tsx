@@ -1,11 +1,21 @@
+import { useEffect, useState } from 'react'
 import type { Template } from '../api'
-import { decimalToRat, ratToDecimal, reelSum, stripFromCounts, waysCount } from './mapDefinition'
+import { formatPercent, parseMetricNumber, summarizeChances } from './formatMetrics'
+import {
+  decimalToRat,
+  isDecimalTyping,
+  ratToDecimal,
+  reelSum,
+  stripFromCounts,
+  waysCount,
+} from './mapDefinition'
 import {
   PAYLINES_3X3,
   PAYLINES_3X5,
   type BuilderModel,
   type BuilderSectionId,
   type SymbolRole,
+  type WireRat,
 } from './types'
 
 function copyLine(line: [number, number, number]): [number, number, number] {
@@ -36,7 +46,7 @@ export function SectionBody(
     localIssues: string[]
     validationMessages: string[]
     validationStatus: string
-    analysisText: string
+    analysisMetrics: Record<string, unknown> | null
     onSave: () => void
     onCheck: () => void
     onAnalyze: () => void
@@ -48,12 +58,18 @@ export function SectionBody(
     canPublish: boolean
     canPlay: boolean
     analyzeHint: string
+    hasWorkspace: boolean
   },
 ) {
   switch (props.section) {
     case 'start':
       return (
-        <StartSection templates={props.templates} onCreate={props.onCreateFromTemplate} busy={props.busy} />
+        <StartSection
+          templates={props.templates}
+          onCreate={props.onCreateFromTemplate}
+          busy={props.busy}
+          hasWorkspace={props.hasWorkspace}
+        />
       )
     case 'name':
       return <NameSection name={props.modelName} onChange={props.onNameChange} />
@@ -70,7 +86,15 @@ export function SectionBody(
     case 'features':
       return <FeaturesSection model={props.model} onChange={props.onChange} />
     case 'scale':
-      return <ScaleSection model={props.model} onChange={props.onChange} onSave={props.onSave} busy={props.busy} />
+      return (
+        <ScaleSection
+          model={props.model}
+          onChange={props.onChange}
+          onSave={props.onSave}
+          busy={props.busy}
+          analysisMetrics={props.analysisMetrics}
+        />
+      )
     case 'check':
       return (
         <CheckSection
@@ -80,12 +104,13 @@ export function SectionBody(
           onCheck={props.onCheck}
           busy={props.busy}
           canCheck={props.canCheck}
+          hasWorkspace={props.hasWorkspace}
         />
       )
     case 'chances':
       return (
         <ChancesSection
-          analysisText={props.analysisText}
+          analysisMetrics={props.analysisMetrics}
           onAnalyze={props.onAnalyze}
           busy={props.busy}
           canAnalyze={props.canAnalyze}
@@ -107,11 +132,16 @@ function StartSection(props: {
   templates: Template[]
   onCreate: (id: string) => void
   busy: boolean
+  hasWorkspace: boolean
 }) {
   return (
     <div className="section-body">
       <h2>Старт</h2>
-      <p className="hint">Выберите готовый тип игры — конструктор подставит барабаны, линии и выплаты.</p>
+      <p className="hint">
+        {props.hasWorkspace
+          ? 'Модель уже создана. Можно выбрать другой шаблон — откроется новый черновик.'
+          : 'Сначала выберите тип игры. Пока шаблон не выбран, остальные шаги и кнопки недоступны.'}
+      </p>
       <div className="template-grid">
         {props.templates.map((t) => (
           <button
@@ -474,36 +504,110 @@ function FeaturesSection(props: { model: BuilderModel; onChange: (m: BuilderMode
   )
 }
 
+function scaleFromTarget(rawRtp: number, targetRatio: number): WireRat | null {
+  if (rawRtp <= 0) return null
+  return decimalToRat((targetRatio / rawRtp).toFixed(8))
+}
+
 function ScaleSection(props: {
   model: BuilderModel
   onChange: (m: BuilderModel) => void
   onSave: () => void
   busy: boolean
+  analysisMetrics: Record<string, unknown> | null
 }) {
-  const decimal = ratToDecimal(props.model.payoutScale, 8)
+  const scaleKey = `${props.model.payoutScale.num}/${props.model.payoutScale.den}`
+  const [draft, setDraft] = useState(() => ratToDecimal(props.model.payoutScale, 8))
+  useEffect(() => {
+    setDraft(ratToDecimal(props.model.payoutScale, 8))
+  }, [scaleKey])
+
+  const parsedDraft = decimalToRat(draft)
+  const scaleValue =
+    parsedDraft && parsedDraft.den !== 0
+      ? parsedDraft.num / parsedDraft.den
+      : props.model.payoutScale.den === 0
+        ? 0
+        : props.model.payoutScale.num / props.model.payoutScale.den
+  const rawRtp = props.analysisMetrics ? parseMetricNumber(props.analysisMetrics.raw_rtp) : null
+  const previewRtp = rawRtp !== null && scaleValue > 0 ? rawRtp * scaleValue : null
+
+  function applyTarget(percent: number) {
+    if (rawRtp === null) return
+    const next = scaleFromTarget(rawRtp, percent / 100)
+    if (!next) return
+    props.onChange({ ...props.model, payoutScale: next })
+  }
+
+  function commitDraft(text: string) {
+    const normalized = text.replace(',', '.')
+    if (!isDecimalTyping(normalized)) return
+    setDraft(normalized)
+    const rat = decimalToRat(normalized)
+    if (!rat || rat.num <= 0) return
+    props.onChange({ ...props.model, payoutScale: rat })
+  }
+
   return (
     <div className="section-body">
       <h2>Ставка и масштаб</h2>
-      <p className="hint">Масштаб выплат подгоняет итоговый возврат. Обычно это число чуть меньше или около 1.</p>
+      <p className="hint">
+        Это множитель ко <strong>всем выигрышам</strong> (линии, пути, Scatter). Барабаны и таблица выплат не
+        меняются — меняется только итоговый размер выплат. Нужен, чтобы подогнать возврат игроку примерно к 96%.
+      </p>
+      <p className="hint">
+        Больше множитель → выигрыши крупнее → возврат выше. Меньше → выигрыши скромнее → возврат ниже.
+      </p>
       <label>
-        Масштаб выплат
+        Множитель выплат
         <input
-          value={decimal}
-          onChange={(e) => {
-            const rat = decimalToRat(e.target.value)
-            if (!rat) return
-            props.onChange({ ...props.model, payoutScale: rat })
+          inputMode="decimal"
+          value={draft}
+          onChange={(e) => commitDraft(e.target.value)}
+          onBlur={() => {
+            const rat = decimalToRat(draft)
+            if (rat && rat.num > 0) {
+              setDraft(ratToDecimal(rat, 8))
+              props.onChange({ ...props.model, payoutScale: rat })
+            } else {
+              setDraft(ratToDecimal(props.model.payoutScale, 8))
+            }
           }}
         />
       </label>
-      <p className="hint">
-        Точное значение: {props.model.payoutScale.num}/{props.model.payoutScale.den}
-      </p>
-      <button type="button" disabled={props.busy} onClick={props.onSave}>
-        Сохранить
-      </button>
+      {previewRtp !== null ? (
+        <p className="ok-text">
+          Сейчас с этим множителем возврат игроку ≈ {formatPercent(previewRtp, 1)}
+          {rawRtp !== null ? ` (без множителя было бы ≈ ${formatPercent(rawRtp, 1)})` : ''}.
+        </p>
+      ) : (
+        <p className="hint">
+          Чтобы увидеть прогноз возврата в процентах, сначала посчитайте шансы — тогда можно одной кнопкой
+          подогнать множитель под 96%.
+        </p>
+      )}
+      <div className="line-actions">
+        <button
+          type="button"
+          className="secondary"
+          disabled={props.busy || rawRtp === null}
+          onClick={() => applyTarget(96)}
+        >
+          Подстроить под 96%
+        </button>
+        <button type="button" disabled={props.busy} onClick={props.onSave}>
+          Сохранить
+        </button>
+      </div>
     </div>
   )
+}
+
+function meaningfulMessages(messages: string[]): string[] {
+  return messages.filter((m) => {
+    const t = m.trim().toLowerCase()
+    return t !== '' && t !== 'ok' && t !== 'passed'
+  })
 }
 
 function CheckSection(props: {
@@ -513,41 +617,60 @@ function CheckSection(props: {
   onCheck: () => void
   busy: boolean
   canCheck: boolean
+  hasWorkspace: boolean
 }) {
-  const messages = [...props.localIssues, ...(props.validationMessages || [])]
+  const localIssues = meaningfulMessages(props.localIssues)
+  const serverIssues = meaningfulMessages(props.validationMessages || [])
+  const passed = props.validationStatus === 'PASSED'
+  const failed = props.validationStatus === 'FAILED'
+
+  let hint = 'Здесь сервер проверит, что модель собрана корректно.'
+  if (!props.hasWorkspace) {
+    hint = 'Сначала выберите тип игры на вкладке «Старт» — без модели проверять нечего.'
+  } else if (localIssues.length > 0) {
+    hint = 'Исправьте замечания ниже, затем нажмите «Проверить».'
+  } else if (!props.validationStatus) {
+    hint = 'Замечаний нет. Нажмите «Проверить», чтобы подтвердить модель.'
+  } else if (passed) {
+    hint = 'Проверка пройдена. Можно считать шансы, публиковать или играть.'
+  } else if (failed) {
+    hint = 'Проверка не прошла. Исправьте ошибки ниже и проверьте снова.'
+  }
+
   return (
     <div className="section-body">
       <h2>Проверка</h2>
-      <p className="hint">Сначала исправьте замечания ниже, затем нажмите «Проверить».</p>
+      <p className="hint">{hint}</p>
       <button type="button" disabled={props.busy || !props.canCheck} onClick={props.onCheck}>
         Проверить
       </button>
-      {props.validationStatus ? (
-        <p className="hint">
-          Результат сервера:{' '}
-          {props.validationStatus === 'PASSED' ? 'можно идти дальше' : props.validationStatus}
-        </p>
-      ) : null}
-      {messages.length === 0 ? (
-        <p className="ok-text">Локальных ошибок нет.</p>
-      ) : (
+      {passed ? <p className="ok-text">Модель в порядке — можно идти дальше.</p> : null}
+      {localIssues.length > 0 ? (
         <ul className="issue-list">
-          {messages.map((m) => (
+          {localIssues.map((m) => (
             <li key={m}>{m}</li>
           ))}
         </ul>
-      )}
+      ) : null}
+      {failed && serverIssues.length > 0 ? (
+        <ul className="issue-list">
+          {serverIssues.map((m) => (
+            <li key={m}>{m}</li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   )
 }
 
 function ChancesSection(props: {
-  analysisText: string
+  analysisMetrics: Record<string, unknown> | null
   onAnalyze: () => void
   busy: boolean
   canAnalyze: boolean
   hint: string
 }) {
+  const summary = props.analysisMetrics ? summarizeChances(props.analysisMetrics) : null
   return (
     <div className="section-body">
       <h2>Шансы</h2>
@@ -555,7 +678,27 @@ function ChancesSection(props: {
       <button type="button" disabled={props.busy || !props.canAnalyze} onClick={props.onAnalyze}>
         Посчитать точно
       </button>
-      {props.analysisText ? <pre className="metrics">{props.analysisText}</pre> : null}
+      {summary ? (
+        <div className="chance-cards">
+          <div className="chance-card">
+            <span>Возврат игроку</span>
+            <strong>{summary.rtpPercent}</strong>
+            <p>{summary.rtpNote}</p>
+          </div>
+          <div className="chance-card">
+            <span>Как часто бывает выигрыш</span>
+            <strong>{summary.hitPercent}</strong>
+            <p>Доля спинов, где есть хотя бы одна выплата или бонус.</p>
+          </div>
+          <div className="chance-card">
+            <span>Характер игры</span>
+            <strong>{summary.volatility}</strong>
+            <p>{summary.volatilityDetail}</p>
+          </div>
+        </div>
+      ) : (
+        <p className="hint">После расчёта здесь появятся возврат, частота выигрышей и характер игры — в процентах и простых словах.</p>
+      )}
     </div>
   )
 }
