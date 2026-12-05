@@ -143,7 +143,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 - [x] Clone draft (+ provenance)
 - [x] Application use cases (`internal/app/authoring`) — без HTTP
 - [x] HTTP API эмулятора (каталог / сессии / spin) — MVP
-- [ ] HTTP API для authoring
+- [x] HTTP API для authoring (models/drafts/snapshots/validate/versions/publish)
 - [ ] Built-in templates
 - [ ] PostgreSQL persistence (можно подключать — install разрешён)
 

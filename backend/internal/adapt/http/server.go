@@ -10,17 +10,19 @@ import (
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
 
+	appauth "slotlab/internal/app/authoring"
 	"slotlab/internal/app/emulator"
 	"slotlab/internal/domain/authoring"
 	domem "slotlab/internal/domain/emulator"
 )
 
 type Server struct {
-	emu *emulator.Service
+	emu  *emulator.Service
+	auth *appauth.Service
 }
 
-func NewServer(emu *emulator.Service) http.Handler {
-	s := &Server{emu: emu}
+func NewServer(emu *emulator.Service, auth *appauth.Service) http.Handler {
+	s := &Server{emu: emu, auth: auth}
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
 	r.Use(chimw.RealIP)
@@ -37,6 +39,7 @@ func NewServer(emu *emulator.Service) http.Handler {
 	r.Get("/api/v1/sessions/{id}/rounds", s.listRounds)
 	r.Get("/api/v1/sessions/{id}/rounds/{roundID}", s.getRound)
 	r.Post("/api/v1/sessions/{id}/spins", s.spin)
+	s.registerAuthoringRoutes(r)
 
 	static := staticFS()
 	r.Get("/", func(w http.ResponseWriter, req *http.Request) {
@@ -154,7 +157,30 @@ func (s *Server) createPreviewSession(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "snapshot_id required")
 		return
 	}
-	sess, ledger, err := s.emu.CreatePreviewSession(authoring.SnapshotID(req.SnapshotID))
+	snapshotID := authoring.SnapshotID(req.SnapshotID)
+	sess, ledger, err := s.emu.CreatePreviewSession(snapshotID)
+	if errors.Is(err, domem.ErrNotFound) && s.auth != nil {
+		resolved, resolveErr := s.auth.ResolveValidatedSnapshot(snapshotID)
+		if resolveErr != nil {
+			mapAuthoringErr(w, resolveErr)
+			return
+		}
+		s.emu.RegisterPreview(emulator.PreviewEntry{
+			SnapshotID:       resolved.Snapshot.ID,
+			DraftID:          resolved.Snapshot.DraftID,
+			ModelID:          resolved.Snapshot.ModelID,
+			Label:            resolved.Label,
+			DraftRevision:    resolved.Snapshot.Revision,
+			ProfileID:        resolved.Definition.ProfileID,
+			Mode:             resolved.Definition.Mode,
+			Geometry:         resolved.Definition.Geometry,
+			Definition:       resolved.Definition,
+			ContentHash:      resolved.Snapshot.ContentHash,
+			ValidationID:     resolved.Validation.ID,
+			ValidationStatus: resolved.Validation.Status,
+		})
+		sess, ledger, err = s.emu.CreatePreviewSession(snapshotID)
+	}
 	if err != nil {
 		mapErr(w, err)
 		return
