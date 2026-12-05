@@ -6,30 +6,57 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
 
 	appauth "slotlab/internal/app/authoring"
 	"slotlab/internal/app/emulator"
+	"slotlab/internal/app/simulation"
 	"slotlab/internal/domain/authoring"
 	domem "slotlab/internal/domain/emulator"
 )
 
 type Server struct {
-	emu  *emulator.Service
-	auth *appauth.Service
+	emu         *emulator.Service
+	auth        *appauth.Service
+	jobs        *simulation.JobService
+	obs         *obsState
+	gateToken   string
+	expensiveRL *rateLimiter
 }
 
-func NewServer(emu *emulator.Service, auth *appauth.Service) http.Handler {
-	s := &Server{emu: emu, auth: auth}
+// ServerConfig optional HTTP hardening knobs.
+type ServerConfig struct {
+	GateToken string
+}
+
+func NewServer(emu *emulator.Service, auth *appauth.Service, jobs *simulation.JobService) http.Handler {
+	return NewServerWithConfig(emu, auth, jobs, ServerConfig{})
+}
+
+func NewServerWithConfig(emu *emulator.Service, auth *appauth.Service, jobs *simulation.JobService, cfg ServerConfig) http.Handler {
+	s := &Server{
+		emu:         emu,
+		auth:        auth,
+		jobs:        jobs,
+		obs:         newObs(),
+		gateToken:   cfg.GateToken,
+		expensiveRL: newRateLimiter(10*time.Second, 8),
+	}
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
 	r.Use(chimw.RealIP)
 	r.Use(chimw.Logger)
 	r.Use(chimw.Recoverer)
+	r.Use(securityHeaders)
+	r.Use(s.withObs)
+	r.Use(s.withGateToken)
+	r.Use(s.withExpensiveRateLimit)
 
 	r.Get("/api/health", s.health)
+	mountBuilder(r)
 	r.Get("/api/v1/catalog", s.listCatalog)
 	r.Get("/api/v1/preview-snapshots", s.listPreviews)
 	r.Post("/api/v1/sessions", s.createSession)
@@ -70,10 +97,6 @@ func serveStaticFile(w http.ResponseWriter, _ *http.Request, fsys fs.FS, name st
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	}
 	_, _ = w.Write(data)
-}
-
-func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
 func (s *Server) listCatalog(w http.ResponseWriter, _ *http.Request) {

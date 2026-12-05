@@ -45,18 +45,20 @@ type sessionState struct {
 	ledger  []emulator.LedgerEntry
 	rounds  []emulator.RoundView
 	idem    map[string]emulator.RoundView
+	rules   mathcore.RuleBook
 }
 
 type Service struct {
-	mu        sync.Mutex
-	catalog   []CatalogEntry
-	byVer     map[authoring.VersionID]CatalogEntry
-	previews  []PreviewEntry
-	bySnap    map[authoring.SnapshotID]PreviewEntry
-	sessions  map[emulator.SessionID]*sessionState
-	initial   mathcore.Rat
-	now       func() time.Time
-	newID     func() string
+	mu       sync.Mutex
+	catalog  []CatalogEntry
+	byVer    map[authoring.VersionID]CatalogEntry
+	previews []PreviewEntry
+	bySnap   map[authoring.SnapshotID]PreviewEntry
+	sessions map[emulator.SessionID]*sessionState
+	initial  mathcore.Rat
+	now      func() time.Time
+	newID    func() string
+	repo     SessionRepository
 }
 
 func NewService(initialGrant mathcore.Rat, catalog []CatalogEntry) *Service {
@@ -64,6 +66,15 @@ func NewService(initialGrant mathcore.Rat, catalog []CatalogEntry) *Service {
 }
 
 func NewServiceWithPreviews(initialGrant mathcore.Rat, catalog []CatalogEntry, previews []PreviewEntry) *Service {
+	return NewServiceWithRepository(initialGrant, catalog, previews, nil)
+}
+
+func NewServiceWithRepository(
+	initialGrant mathcore.Rat,
+	catalog []CatalogEntry,
+	previews []PreviewEntry,
+	repo SessionRepository,
+) *Service {
 	s := &Service{
 		catalog:  append([]CatalogEntry(nil), catalog...),
 		byVer:    make(map[authoring.VersionID]CatalogEntry),
@@ -73,6 +84,7 @@ func NewServiceWithPreviews(initialGrant mathcore.Rat, catalog []CatalogEntry, p
 		initial:  initialGrant,
 		now:      time.Now,
 		newID:    newRandomID,
+		repo:     repo,
 	}
 	for _, e := range catalog {
 		s.byVer[e.VersionID] = e
@@ -81,6 +93,57 @@ func NewServiceWithPreviews(initialGrant mathcore.Rat, catalog []CatalogEntry, p
 		s.bySnap[e.SnapshotID] = e
 	}
 	return s
+}
+
+func (s *Service) persistLocked(st *sessionState) {
+	if s.repo == nil || st == nil {
+		return
+	}
+	_ = s.repo.SaveSessionBundle(SessionBundle{
+		Session: st.session,
+		Ledger:  append([]emulator.LedgerEntry(nil), st.ledger...),
+		Rounds:  append([]emulator.RoundView(nil), st.rounds...),
+		Rules:   st.rules,
+	})
+}
+
+// ResumeFromRepository loads durable sessions into memory.
+func (s *Service) ResumeFromRepository() (int, error) {
+	if s.repo == nil {
+		return 0, nil
+	}
+	ids, err := s.repo.ListSessionIDs()
+	if err != nil {
+		return 0, err
+	}
+	loaded := 0
+	for _, id := range ids {
+		bundle, err := s.repo.LoadSessionBundle(id)
+		if err != nil {
+			return loaded, err
+		}
+		idem := make(map[string]emulator.RoundView, len(bundle.Rounds))
+		for _, r := range bundle.Rounds {
+			if r.Idempotency != "" {
+				idem[r.Idempotency] = r
+			}
+		}
+		s.mu.Lock()
+		rules := bundle.Rules
+		if len(rules.Multipliers) == 0 {
+			rules = mathcore.DefaultRuleBook()
+		}
+		s.sessions[id] = &sessionState{
+			session: bundle.Session,
+			ledger:  append([]emulator.LedgerEntry(nil), bundle.Ledger...),
+			rounds:  append([]emulator.RoundView(nil), bundle.Rounds...),
+			idem:    idem,
+			rules:   rules,
+		}
+		s.mu.Unlock()
+		loaded++
+	}
+	return loaded, nil
 }
 
 func newRandomID() string {
@@ -103,6 +166,24 @@ func (s *Service) ListPreviews() []PreviewEntry {
 	out := make([]PreviewEntry, len(s.previews))
 	copy(out, s.previews)
 	return out
+}
+
+// RegisterCatalog upserts a published version into the playable catalog.
+func (s *Service) RegisterCatalog(entry CatalogEntry) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, exists := s.byVer[entry.VersionID]; exists {
+		for i := range s.catalog {
+			if s.catalog[i].VersionID == entry.VersionID {
+				s.catalog[i] = entry
+				break
+			}
+		}
+		s.byVer[entry.VersionID] = entry
+		return
+	}
+	s.catalog = append(s.catalog, entry)
+	s.byVer[entry.VersionID] = entry
 }
 
 // RegisterPreview upserts an unpublished validated snapshot into the preview catalog.
@@ -212,8 +293,10 @@ func (s *Service) openSession(in sessionOpenInput) (emulator.Session, []emulator
 		ledger:  []emulator.LedgerEntry{grant},
 		rounds:  nil,
 		idem:    make(map[string]emulator.RoundView),
+		rules:   mathcore.RuleBookFromDefinition(in.def),
 	}
 	s.sessions[sess.ID] = st
+	s.persistLocked(st)
 	return sess, append([]emulator.LedgerEntry(nil), st.ledger...), nil
 }
 
@@ -310,6 +393,7 @@ func (s *Service) Spin(id emulator.SessionID, idempotencyKey string) (emulator.S
 		PayoutScale: sess.PayoutScale,
 		Mode:        sess.Mode,
 		Lines:       sess.Lines,
+		Rules:       st.rules,
 	}
 
 	baseStops, err := adaptrng.DrawReelStops(100)
@@ -368,6 +452,7 @@ func (s *Service) Spin(id emulator.SessionID, idempotencyKey string) (emulator.S
 	st.idem[idempotencyKey] = view
 	st.session = sess
 	s.sessions[sess.ID] = st
+	s.persistLocked(st)
 	return sess, view, nil
 }
 

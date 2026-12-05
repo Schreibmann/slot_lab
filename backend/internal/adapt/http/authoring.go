@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	appauth "slotlab/internal/app/authoring"
 	"slotlab/internal/app/catalog"
 	"slotlab/internal/app/emulator"
 	"slotlab/internal/domain/authoring"
@@ -26,8 +27,10 @@ func (s *Server) registerAuthoringRoutes(r chi.Router) {
 	r.Get("/api/v1/drafts/{draftID}", s.getDraft)
 	r.Put("/api/v1/drafts/{draftID}", s.saveDraft)
 	r.Post("/api/v1/drafts/{draftID}/clone", s.cloneDraft)
+	r.Get("/api/v1/drafts/{draftID}/export", s.exportDraft)
 	r.Post("/api/v1/drafts/{draftID}/snapshots", s.createSnapshot)
 	r.Get("/api/v1/drafts/{draftID}/snapshots", s.listSnapshots)
+	r.Post("/api/v1/imports", s.importDefinition)
 
 	r.Get("/api/v1/snapshots/{snapshotID}", s.getSnapshot)
 	r.Post("/api/v1/snapshots/{snapshotID}/validate", s.validateSnapshot)
@@ -36,6 +39,7 @@ func (s *Server) registerAuthoringRoutes(r chi.Router) {
 	r.Post("/api/v1/snapshots/{snapshotID}/analyze", s.analyzeSnapshot)
 	r.Get("/api/v1/snapshots/{snapshotID}/analysis", s.listAnalysisReports)
 	r.Get("/api/v1/analysis/{reportID}", s.getAnalysisReport)
+	r.Post("/api/v1/analysis/compare", s.compareAnalysisReports)
 
 	r.Get("/api/v1/validations/{validationID}", s.getValidation)
 	r.Get("/api/v1/versions/{versionID}", s.getVersion)
@@ -403,6 +407,51 @@ func (s *Server) cloneDraft(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, toDraftDTO(draft))
 }
 
+func (s *Server) exportDraft(w http.ResponseWriter, r *http.Request) {
+	if !s.requireAuth(w) {
+		return
+	}
+	exp, err := s.auth.ExportDraft(authoring.DraftID(chi.URLParam(r, "draftID")))
+	if err != nil {
+		mapAuthoringErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, exp)
+}
+
+type importDefinitionReq struct {
+	Name       string          `json:"name"`
+	Format     string          `json:"format"`
+	Definition json.RawMessage `json:"definition"`
+}
+
+func (s *Server) importDefinition(w http.ResponseWriter, r *http.Request) {
+	if !s.requireAuth(w) {
+		return
+	}
+	var req importDefinitionReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name == "" || len(req.Definition) == 0 {
+		writeErr(w, http.StatusBadRequest, "name and definition required")
+		return
+	}
+	model, draft, err := s.auth.ImportDefinition(appauth.ImportInput{
+		Name:       req.Name,
+		Format:     req.Format,
+		Definition: req.Definition,
+	})
+	if err != nil {
+		mapAuthoringErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, struct {
+		Model modelDTO `json:"model"`
+		Draft draftDTO `json:"draft"`
+	}{
+		Model: toModelDTO(model),
+		Draft: toDraftDTO(draft),
+	})
+}
+
 func (s *Server) createSnapshot(w http.ResponseWriter, r *http.Request) {
 	if !s.requireAuth(w) {
 		return
@@ -544,10 +593,33 @@ func (s *Server) publishVersion(w http.ResponseWriter, r *http.Request) {
 	if !s.requireAuth(w) {
 		return
 	}
-	pub, err := s.auth.Publish(authoring.VersionID(chi.URLParam(r, "versionID")))
+	versionID := authoring.VersionID(chi.URLParam(r, "versionID"))
+	pub, err := s.auth.Publish(versionID)
 	if err != nil {
 		mapAuthoringErr(w, err)
 		return
+	}
+	if s.emu != nil {
+		if ver, err := s.auth.GetVersion(versionID); err == nil {
+			if snap, err := s.auth.GetSnapshot(ver.SnapshotID); err == nil {
+				if def, err := appauth.DecodeModelDefinition(snap.Definition); err == nil {
+					label := ver.Label
+					if label == "" {
+						label = string(ver.ID)
+					}
+					s.emu.RegisterCatalog(emulator.CatalogEntry{
+						VersionID:   ver.ID,
+						ModelID:     ver.ModelID,
+						Label:       label,
+						ProfileID:   def.ProfileID,
+						Mode:        def.Mode,
+						Geometry:    def.Geometry,
+						Definition:  def,
+						ContentHash: ver.ContentHash,
+					})
+				}
+			}
+		}
 	}
 	writeJSON(w, http.StatusCreated, toPublicationDTO(pub))
 }
@@ -652,4 +724,29 @@ func (s *Server) getAnalysisReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, toAnalysisDTO(report))
+}
+
+type compareAnalysisReq struct {
+	LeftID  string `json:"left_id"`
+	RightID string `json:"right_id"`
+}
+
+func (s *Server) compareAnalysisReports(w http.ResponseWriter, r *http.Request) {
+	if !s.requireAuth(w) {
+		return
+	}
+	var req compareAnalysisReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.LeftID == "" || req.RightID == "" {
+		writeErr(w, http.StatusBadRequest, "left_id and right_id required")
+		return
+	}
+	out, err := s.auth.CompareAnalysisReports(
+		authoring.AnalysisReportID(req.LeftID),
+		authoring.AnalysisReportID(req.RightID),
+	)
+	if err != nil {
+		mapAuthoringErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }

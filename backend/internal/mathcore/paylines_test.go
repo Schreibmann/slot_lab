@@ -85,6 +85,7 @@ func TestEvaluatePaylinesThreeCherries(t *testing.T) {
 		grid, lines,
 		mathcore.MustRat(1, 1),
 		mathcore.MustRat(1, 1),
+		mathcore.RuleBook{},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -115,6 +116,7 @@ func TestEvaluatePaylinesWildSubstitution(t *testing.T) {
 	wins, total, err := mathcore.EvaluatePaylines(
 		grid, [][3]int{{0, 0, 0}},
 		mathcore.MustRat(1, 1), mathcore.MustRat(1, 1),
+		mathcore.RuleBook{},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -137,6 +139,7 @@ func TestEvaluatePaylinesThreeWilds(t *testing.T) {
 	wins, total, err := mathcore.EvaluatePaylines(
 		grid, [][3]int{{0, 0, 0}},
 		mathcore.MustRat(1, 1), mathcore.MustRat(1, 1),
+		mathcore.RuleBook{},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -162,6 +165,7 @@ func TestEvaluatePaylinesScatterBlocksLine(t *testing.T) {
 	wins, total, err := mathcore.EvaluatePaylines(
 		grid, [][3]int{{0, 0, 0}},
 		mathcore.MustRat(1, 1), mathcore.MustRat(1, 1),
+		mathcore.RuleBook{},
 	)
 	if err != nil {
 		t.Fatal(err)

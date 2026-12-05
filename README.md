@@ -8,7 +8,8 @@
 
 ## Возможности (продукт)
 
-- **Math Lab / Model Builder** — черновики, snapshot, валидация, версии, публикация
+- **Конструктор модели (`/builder/`)** — визуальный UI на русском без JSON: шаблон → барабаны/линии/выплаты → проверка → шансы → публикация → играть
+- **Math Lab API** — черновики, snapshot, валидация, версии, публикация
 - **Общее математическое ядро** — одна реализация для игры, exact analysis и симуляций
 - **Эмулятор** — сессии на опубликованных версиях, ledger VC, idempotent spins
 - **Эксперименты** — durable jobs, детерминированный Philox RNG, воспроизводимость
@@ -19,8 +20,8 @@
 | Слой | Технология |
 |---|---|
 | Backend / ядро | Go (модульный монолит) |
-| Frontend | React + TypeScript (планируется) |
-| БД | PostgreSQL |
+| Frontend | Static Emulator + React Model Builder (`/builder/`) |
+| БД | PostgreSQL (pgx runtime; fallback memory+file) |
 | Деплой v1 | Один узел, workers в том же процессе |
 | Доступ v1 | Private lab (localhost / gate token) |
 
@@ -47,11 +48,19 @@ slot_lab/
 ### Эмулятор в браузере
 
 ```bash
+# optional Postgres (host port 5433 to avoid local PG conflicts)
+docker compose up -d
 cd backend
-go run ./cmd/slotlab -addr 127.0.0.1:8080
+go run ./cmd/slotlab -addr 127.0.0.1:8080 -data-dir data -database-url "postgres://slotlab:slotlab@127.0.0.1:5433/slotlab?sslmode=disable"
 ```
 
-Откройте http://127.0.0.1:8080 — каталог reference-моделей, новая сессия (10 000 VC), Spin.
+Без `-database-url` / `DATABASE_URL` — in-memory authoring + file job store в `-data-dir`.
+
+Откройте http://127.0.0.1:8080 (эмулятор) и http://127.0.0.1:8080/builder/ (React Model Builder).
+
+Пересборка Builder: `cd frontend && npm run build` (артефакт `frontend/dist` раздаётся Go-сервером).
+
+Опционально private lab: `-gate-token SECRET` (или `SLOT_LAB_GATE_TOKEN`) — тогда UI поле Lab token / заголовок `X-Lab-Token`.
 
 Проверка API из консоли:
 
@@ -65,6 +74,12 @@ curl http://127.0.0.1:8080/api/v1/catalog
 ```bash
 cd backend
 go test ./internal/... -short
+```
+
+Release gates (Windows):
+
+```powershell
+powershell -File scripts/release-gates.ps1
 ```
 
 Полный golden Scatter (1 000 000 остановок):
@@ -82,6 +97,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 | [docs/specs/DOMAIN_MODEL.md](docs/specs/DOMAIN_MODEL.md) | Предметная модель |
 | [docs/specs/15_ARCHITECTURE_DECISION_LOG.md](docs/specs/15_ARCHITECTURE_DECISION_LOG.md) | Журнал ADR |
 | [docs/superpowers/specs/2026-12-04-slot-lab-system-design.md](docs/superpowers/specs/2026-12-04-slot-lab-system-design.md) | System design v1 |
+| [docs/superpowers/specs/2026-12-05-nontech-model-builder-design.md](docs/superpowers/specs/2026-12-05-nontech-model-builder-design.md) | Визуальный Model Builder без JSON |
 | [docs/superpowers/plans/2026-12-05-mathcore-phase1.md](docs/superpowers/plans/2026-12-05-mathcore-phase1.md) | План Phase 1 (mathcore) |
 | [docs/superpowers/plans/2026-12-05-phase2-model-lifecycle.md](docs/superpowers/plans/2026-12-05-phase2-model-lifecycle.md) | План Phase 2 (lifecycle 2A/2B) |
 | [docs/specs/models/](docs/specs/models/) | Математические fixtures 3×5 / 3×3 |
@@ -106,11 +122,11 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 |---|---|---|
 | 0 | Спецификации и mathematical baseline | Done |
 | 1 | Mathematical Core foundation | Done |
-| 2 | Persistence + Model Builder lifecycle | In progress (2A domain/memory; PG deferred) |
-| 3 | Math Lab analytical workflow | In progress (exact 3×5 analysis) |
-| 4 | Simulation jobs + Monte Carlo | Todo |
-| 5 | Slot Emulator | In progress (MVP HTTP + browser UI) |
-| 6 | Product integration + hardening | Todo |
+| 2 | Persistence + Model Builder lifecycle | Done (memory + PostgreSQL/pgx runtime) |
+| 3 | Math Lab analytical workflow | Done (exact 3×3/3×5 + volatility + reports) |
+| 4 | Simulation jobs + Monte Carlo | Done (file or PG durable jobs + worker pool) |
+| 5 | Slot Emulator | Done (MVP HTTP + browser UI) |
+| 6 | Product integration + hardening | In progress (visual RU Builder; certify later) |
 | 7 | Advanced mathematical features | Backlog (вне v1) |
 
 ### Phase 0 — Specification and mathematical baseline
@@ -135,17 +151,17 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 
 ### Phase 2 — Persistence and Model Builder lifecycle
 
-- [ ] PostgreSQL + миграции (goose) + pgx/sqlc *(Phase 2B — после разрешения install зависимостей)*
-- [x] Model identity, drafts, optimistic revisions *(in-memory ports)*
+- [x] PostgreSQL DDL + embedded migrator (`backend/db/migrations`, `adapt/postgres.Migrate`)
+- [x] Model identity, drafts, optimistic revisions *(memory + PostgreSQL)*
 - [x] Canonical snapshots и content hashes
 - [x] Validation reports (через `mathcore.ModelDefinition.Validate`)
 - [x] Model Version + publication / withdrawal
 - [x] Clone draft (+ provenance)
-- [x] Application use cases (`internal/app/authoring`) — без HTTP
+- [x] Application use cases (`internal/app/authoring`)
 - [x] HTTP API эмулятора (каталог / сессии / spin) — MVP
 - [x] HTTP API для authoring (models/drafts/snapshots/validate/versions/publish)
 - [x] Built-in templates (`GET /templates`, `POST /models/from-template`; 3×5 + 3×3)
-- [ ] PostgreSQL persistence (можно подключать — install разрешён)
+- [x] PostgreSQL runtime adapter (pgx pool + AuthoringStore; sqlc optional later)
 
 ### Phase 3 — Math Lab analytical workflow
 
@@ -155,15 +171,18 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 - [x] Exact analysis 3×3 — `mathcore.ExactAnalyze3x3` (+ catalog entries)
 - [x] Volatility / distribution metrics (`ExactBaseVolatility`, σ of base return X)
 - [x] Analysis reports, привязанные к immutable snapshots (`POST …/analyze`)
+- [x] Сравнение analysis reports (`POST /api/v1/analysis/compare`)
 
 ### Phase 4 — Simulation jobs and Monte Carlo
 
 - [x] Philox4x32-10 deterministic RNG adapter (`PHILOX4X32_10_V1`, golden vectors)
-- [ ] Durable job lifecycle в PostgreSQL
-- [ ] Bounded worker pool + leases / checkpoints
+- [x] Durable job lifecycle в PostgreSQL (`adapt/postgres.JobStore` when `DATABASE_URL` set)
+- [x] File-backed durable jobs + resume from checkpoint (`-data-dir`, exact accumulators)
+- [x] In-memory async simulation jobs (`POST/GET/cancel /simulation-jobs`, progress polling)
+- [x] Bounded worker pool + leases / checkpoints (in-memory JobService)
 - [x] Partition-independent trial reproducibility (in-memory `RunTrials` + sync `POST /simulations`)
-- [ ] Cancel / restart / progress (polling)
-- [x] Statistical aggregation и experiment reports (empirical mean X / hit rate; sync only)
+- [x] Cancel / restart / progress (polling) — in-memory jobs
+- [x] Statistical aggregation и experiment reports (empirical mean X / hit rate; sync + jobs)
 
 ### Phase 5 — Slot Emulator
 
@@ -177,11 +196,17 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 
 ### Phase 6 — Product integration and hardening
 
-- [ ] React Model Builder
-- [ ] Math Lab dashboards / сравнение отчётов
-- [ ] Emulator UI
-- [ ] Export/import декларативных definitions
-- [ ] Observability, security, restore, release gates
+- [x] React Model Builder (`frontend/`, `/builder/`) — визуальный RU UI без JSON
+- [x] Declarative paytable/features в `ModelDefinition` + RuleBook в evaluators
+- [x] Math Lab panels / сравнение отчётов (static UI + compare API)
+- [x] Emulator UI (static) + deep-link `?snapshot=` / `?version=` из Builder
+- [x] Export/import декларативных definitions (`GET …/export`, `POST /imports`)
+- [x] Observability basics (`/api/health` build/uptime/requests) + security headers
+- [x] Optional lab gate token + rate limits on expensive POST
+- [x] Release gates script (`scripts/release-gates.ps1`) + file-job restore drill
+- [x] Durable PG jobs + migrate restore path (`DATABASE_URL`, docker compose)
+- [x] Durable emulator sessions in PostgreSQL (resume after restart)
+- [ ] Full release certification suite
 
 ### Phase 7 — Advanced mathematical features (backlog)
 

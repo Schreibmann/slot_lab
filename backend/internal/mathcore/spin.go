@@ -13,6 +13,7 @@ type StakeContext struct {
 	PayoutScale Rat
 	Mode        EvalMode
 	Lines       [][3]int // PAYLINES
+	Rules       RuleBook
 }
 
 type SpinResult struct {
@@ -47,11 +48,12 @@ func EvaluateSpin(strips [3][]Symbol, stops [3]int, geo Geometry, stake StakeCon
 
 	var wins []StandardWin
 	var total Rat
+	rules := stake.Rules
 	switch stake.Mode {
 	case EvalPaylines:
-		wins, total, err = EvaluatePaylines(grid, stake.Lines, stake.BetPerLine, stake.PayoutScale)
+		wins, total, err = EvaluatePaylines(grid, stake.Lines, stake.BetPerLine, stake.PayoutScale, rules)
 	case EvalAllWays:
-		wins, total, err = EvaluateAllWays(grid, stake.TotalStake, stake.PayoutScale)
+		wins, total, err = EvaluateAllWays(grid, stake.TotalStake, stake.PayoutScale, rules)
 	default:
 		return out, ErrUnsupported
 	}
@@ -60,7 +62,7 @@ func EvaluateSpin(strips [3][]Symbol, stops [3]int, geo Geometry, stake StakeCon
 	}
 
 	if phase == PhaseFreeSpin {
-		mult := MustRat(FreeSpinStandardMultiplier, 1)
+		mult := rules.FreeSpinMult()
 		total = total.Mul(mult)
 		for i := range wins {
 			wins[i].Award = wins[i].Award.Mul(mult)
@@ -70,8 +72,11 @@ func EvaluateSpin(strips [3][]Symbol, stops [3]int, geo Geometry, stake StakeCon
 	out.StandardTotal = total
 
 	grantFS := phase == PhaseBase
+	if !grantFS && !rules.resolved().Features.AllowScatterRetrigger {
+		grantFS = false
+	}
 	count := CountScatter(grid)
-	award, grant := ScatterOutcome(count, stake.TotalStake, stake.PayoutScale, grantFS)
+	award, grant := ScatterOutcomeWithRules(count, stake.TotalStake, stake.PayoutScale, grantFS, rules)
 	out.ScatterCount = count
 	out.ScatterAward = award
 	out.FreeSpinsGrant = grant

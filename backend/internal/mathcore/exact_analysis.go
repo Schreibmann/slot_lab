@@ -25,7 +25,7 @@ func ExactAnalyze3x5(mode EvalMode) (ExactBaseMetrics, error) {
 	if err != nil {
 		return ExactBaseMetrics{}, err
 	}
-	return ExactAnalyze(strips, Geo3x5(), mode, Paylines3x5())
+	return ExactAnalyze(strips, Geo3x5(), mode, Paylines3x5(), DefaultRuleBook())
 }
 
 // ExactAnalyze3x3 enumerates all 100^3 stop triplets for the reference strips on 3×3 geometry.
@@ -34,12 +34,12 @@ func ExactAnalyze3x3(mode EvalMode) (ExactBaseMetrics, error) {
 	if err != nil {
 		return ExactBaseMetrics{}, err
 	}
-	return ExactAnalyze(strips, Geo3x3(), mode, Paylines3x3())
+	return ExactAnalyze(strips, Geo3x3(), mode, Paylines3x3(), DefaultRuleBook())
 }
 
-// ExactAnalyze enumerates all 100^3 stop triplets for the given strips/geometry/mode.
+// ExactAnalyze enumerates all 100^3 stop triplets for the given strips/geometry/mode/rules.
 // mode must be EvalPaylines or EvalAllWays. For PAYLINES, lines must be non-empty.
-func ExactAnalyze(strips [3][]Symbol, geo Geometry, mode EvalMode, lines [][3]int) (ExactBaseMetrics, error) {
+func ExactAnalyze(strips [3][]Symbol, geo Geometry, mode EvalMode, lines [][3]int, rules RuleBook) (ExactBaseMetrics, error) {
 	var pathCount int64
 	switch mode {
 	case EvalPaylines:
@@ -56,6 +56,8 @@ func ExactAnalyze(strips [3][]Symbol, geo Geometry, mode EvalMode, lines [][3]in
 	const stopSpace int64 = 1_000_000
 	unit := MustRat(1, 1)
 	scale := MustRat(1, 1)
+	rules = rules.resolved()
+	scatterMin := scatterTriggerMin(rules)
 
 	var (
 		hist             [6]int64
@@ -81,7 +83,7 @@ func ExactAnalyze(strips [3][]Symbol, geo Geometry, mode EvalMode, lines [][3]in
 				}
 				hist[bucket]++
 
-				mult, fs := scatterThreshold(sc)
+				mult, fs := rules.ScatterAward(sc)
 				scatterMultSum += mult
 				freeSpinSum += int64(fs)
 
@@ -89,9 +91,9 @@ func ExactAnalyze(strips [3][]Symbol, geo Geometry, mode EvalMode, lines [][3]in
 				var errEval error
 				switch mode {
 				case EvalPaylines:
-					_, stdTotal, errEval = EvaluatePaylines(grid, lines, unit, scale)
+					_, stdTotal, errEval = EvaluatePaylines(grid, lines, unit, scale, rules)
 				case EvalAllWays:
-					_, stdTotal, errEval = EvaluateAllWays(grid, MustRat(pathCount, 1), scale)
+					_, stdTotal, errEval = EvaluateAllWays(grid, MustRat(pathCount, 1), scale, rules)
 				}
 				if errEval != nil {
 					return ExactBaseMetrics{}, errEval
@@ -99,7 +101,7 @@ func ExactAnalyze(strips [3][]Symbol, geo Geometry, mode EvalMode, lines [][3]in
 				standardAwardSum = standardAwardSum.Add(stdTotal)
 
 				stdHit := stdTotal.Sign() > 0
-				scHit := sc >= 3
+				scHit := sc >= scatterMin
 				if stdHit {
 					standardHits++
 				}

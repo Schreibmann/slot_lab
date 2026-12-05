@@ -85,6 +85,18 @@ func RatFromBig(r *big.Rat) Rat {
 func Zero() Rat { return MustRat(0, 1) }
 func One() Rat  { return MustRat(1, 1) }
 
+// ParseRat parses an exact rational string as produced by String()/RatString.
+func ParseRat(s string) (Rat, error) {
+	if s == "" {
+		return Zero(), nil
+	}
+	r := new(big.Rat)
+	if _, ok := r.SetString(s); !ok {
+		return Rat{}, fmt.Errorf("%w: invalid rational %q", ErrInvariant, s)
+	}
+	return Rat{r: r}, nil
+}
+
 func (a Rat) Format() string {
 	return fmt.Sprintf("%s", a.String())
 }

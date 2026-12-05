@@ -115,6 +115,7 @@ func stakeFor(def mathcore.ModelDefinition) (mathcore.StakeContext, error) {
 			PayoutScale: def.PayoutScale,
 			Mode:        mathcore.EvalPaylines,
 			Lines:       def.Lines,
+			Rules:       mathcore.RuleBookFromDefinition(def),
 		}, nil
 	case mathcore.EvalAllWays:
 		rows := int64(def.Geometry.VisibleRows)
@@ -123,6 +124,7 @@ func stakeFor(def mathcore.ModelDefinition) (mathcore.StakeContext, error) {
 			BetPerLine:  mathcore.MustRat(1, 1),
 			PayoutScale: def.PayoutScale,
 			Mode:        mathcore.EvalAllWays,
+			Rules:       mathcore.RuleBookFromDefinition(def),
 		}, nil
 	default:
 		return mathcore.StakeContext{}, mathcore.ErrUnsupported

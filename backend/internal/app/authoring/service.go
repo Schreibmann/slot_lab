@@ -153,7 +153,7 @@ func validateDefinition(definition []byte) ([]string, authoring.ValidationStatus
 		msgs = append(msgs, err.Error())
 		return msgs, authoring.ValidationFailed
 	}
-	return []string{"ok"}, authoring.ValidationPassed
+	return nil, authoring.ValidationPassed
 }
 
 func (s *Service) CreateVersion(snapshotID authoring.SnapshotID, validationID authoring.ValidationID, label string) (authoring.ModelVersion, error) {
