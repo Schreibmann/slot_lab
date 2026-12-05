@@ -27,31 +27,39 @@ const (
 )
 
 type Job struct {
-	ID               string
-	VersionID        string
-	Seed             uint64
-	StartIndex       uint64
-	TrialCount       int64
-	CompletedTrials  int64
-	Status           JobStatus
-	Error            string
-	AlgorithmID      string
-	MeanReturnX      string
-	HitRate          string
-	HitCount         int64
-	TotalStakeSum    string
-	TotalPaySum      string
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
+	ID              string
+	VersionID       string
+	Seed            uint64
+	StartIndex      uint64
+	TrialCount      int64
+	CompletedTrials int64
+	CheckpointEvery int64
+	LastCheckpoint  int64
+	WorkerID        string
+	LeaseUntil      time.Time
+	Status          JobStatus
+	Error           string
+	AlgorithmID     string
+	MeanReturnX     string
+	HitRate         string
+	HitCount        int64
+	TotalStakeSum   string
+	TotalPaySum     string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
 }
 
 type JobService struct {
-	mu       sync.Mutex
-	jobs     map[string]*jobState
-	chunk    int64
-	now      func() time.Time
-	newID    func() string
-	resolve  func(versionID string) (mathcore.ModelDefinition, error)
+	mu          sync.Mutex
+	jobs        map[string]*jobState
+	chunk       int64
+	checkpoint  int64
+	workers     int
+	workerSem   chan struct{}
+	now         func() time.Time
+	newID       func() string
+	resolve     func(versionID string) (mathcore.ModelDefinition, error)
+	leaseTTL    time.Duration
 }
 
 type jobState struct {
@@ -61,12 +69,23 @@ type jobState struct {
 }
 
 func NewJobService(resolve func(versionID string) (mathcore.ModelDefinition, error)) *JobService {
+	return NewJobServiceWithWorkers(resolve, 2)
+}
+
+func NewJobServiceWithWorkers(resolve func(versionID string) (mathcore.ModelDefinition, error), workers int) *JobService {
+	if workers < 1 {
+		workers = 1
+	}
 	return &JobService{
-		jobs:    make(map[string]*jobState),
-		chunk:   250,
-		now:     time.Now,
-		newID:   newJobID,
-		resolve: resolve,
+		jobs:       make(map[string]*jobState),
+		chunk:      250,
+		checkpoint: 1000,
+		workers:    workers,
+		workerSem:  make(chan struct{}, workers),
+		now:        time.Now,
+		newID:      newJobID,
+		resolve:    resolve,
+		leaseTTL:   15 * time.Second,
 	}
 }
 
@@ -83,6 +102,8 @@ type StartJobInput struct {
 	TrialCount int64
 }
 
+func (s *JobService) WorkerSlots() int { return s.workers }
+
 func (s *JobService) Start(in StartJobInput) (Job, error) {
 	if in.VersionID == "" || in.TrialCount <= 0 {
 		return Job{}, fmt.Errorf("%w: version_id and positive trial_count required", ErrJobConflict)
@@ -98,15 +119,16 @@ func (s *JobService) Start(in StartJobInput) (Job, error) {
 	id := s.newID()
 	st := &jobState{
 		job: Job{
-			ID:          id,
-			VersionID:   in.VersionID,
-			Seed:        in.Seed,
-			StartIndex:  in.StartIndex,
-			TrialCount:  in.TrialCount,
-			Status:      JobPending,
-			AlgorithmID: AlgorithmID,
-			CreatedAt:   now,
-			UpdatedAt:   now,
+			ID:              id,
+			VersionID:       in.VersionID,
+			Seed:            in.Seed,
+			StartIndex:      in.StartIndex,
+			TrialCount:      in.TrialCount,
+			CheckpointEvery: s.checkpoint,
+			Status:          JobPending,
+			AlgorithmID:     AlgorithmID,
+			CreatedAt:       now,
+			UpdatedAt:       now,
 		},
 		cancelCh: make(chan struct{}),
 		def:      def,
@@ -114,7 +136,7 @@ func (s *JobService) Start(in StartJobInput) (Job, error) {
 	s.mu.Lock()
 	s.jobs[id] = st
 	s.mu.Unlock()
-	go s.run(id)
+	go s.dispatch(id)
 	return st.job, nil
 }
 
@@ -135,31 +157,53 @@ func (s *JobService) Cancel(id string) (Job, error) {
 		s.mu.Unlock()
 		return Job{}, ErrJobNotFound
 	}
-	switch st.job.Status {
-	case JobCompleted, JobCancelled, JobFailed:
+	if isTerminal(st.job.Status) {
 		job := st.job
 		s.mu.Unlock()
 		return job, fmt.Errorf("%w: job already finished", ErrJobConflict)
-	default:
-		select {
-		case <-st.cancelCh:
-		default:
-			close(st.cancelCh)
-		}
-		job := st.job
-		s.mu.Unlock()
-		// Wait briefly for runner to observe cancel and update status.
-		for i := 0; i < 50; i++ {
-			time.Sleep(10 * time.Millisecond)
-			s.mu.Lock()
-			cur := s.jobs[id].job
-			s.mu.Unlock()
-			if cur.Status == JobCancelled || cur.Status == JobCompleted || cur.Status == JobFailed {
-				return cur, nil
-			}
-		}
-		return job, nil
 	}
+	select {
+	case <-st.cancelCh:
+	default:
+		close(st.cancelCh)
+	}
+	s.mu.Unlock()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		s.mu.Lock()
+		cur := s.jobs[id].job
+		s.mu.Unlock()
+		if isTerminal(cur.Status) {
+			return cur, nil
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.jobs[id].job, nil
+}
+
+func (s *JobService) dispatch(id string) {
+	select {
+	case s.workerSem <- struct{}{}:
+	case <-s.cancelWait(id):
+		s.finish(id, JobCancelled, "", 0, mathcore.Zero(), mathcore.Zero(), mathcore.Zero(), 0)
+		return
+	}
+	defer func() { <-s.workerSem }()
+	s.run(id)
+}
+
+func (s *JobService) cancelWait(id string) <-chan struct{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st, ok := s.jobs[id]
+	if !ok {
+		ch := make(chan struct{})
+		close(ch)
+		return ch
+	}
+	return st.cancelCh
 }
 
 func (s *JobService) run(id string) {
@@ -169,7 +213,10 @@ func (s *JobService) run(id string) {
 		s.mu.Unlock()
 		return
 	}
+	workerID := "worker-" + s.newID()[:8]
 	st.job.Status = JobRunning
+	st.job.WorkerID = workerID
+	st.job.LeaseUntil = s.now().UTC().Add(s.leaseTTL)
 	st.job.UpdatedAt = s.now().UTC()
 	def := st.def
 	seed := st.job.Seed
@@ -224,12 +271,12 @@ func (s *JobService) run(id string) {
 			}
 			done++
 		}
-		s.progress(id, done, sumX, totalStake, totalPay, hits)
+		s.progress(id, workerID, done, sumX, totalStake, totalPay, hits)
 	}
 	s.finish(id, JobCompleted, "", done, sumX, totalStake, totalPay, hits)
 }
 
-func (s *JobService) progress(id string, done int64, sumX, stake, pay mathcore.Rat, hits int64) {
+func (s *JobService) progress(id, workerID string, done int64, sumX, stake, pay mathcore.Rat, hits int64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st, ok := s.jobs[id]
@@ -240,6 +287,11 @@ func (s *JobService) progress(id string, done int64, sumX, stake, pay mathcore.R
 	st.job.HitCount = hits
 	st.job.TotalStakeSum = stake.Display(4)
 	st.job.TotalPaySum = pay.Display(4)
+	st.job.WorkerID = workerID
+	st.job.LeaseUntil = s.now().UTC().Add(s.leaseTTL)
+	if s.checkpoint > 0 && done%s.checkpoint == 0 {
+		st.job.LastCheckpoint = done
+	}
 	if done > 0 {
 		mean, err := sumX.Quo(mathcore.MustRat(done, 1))
 		if err == nil {
@@ -270,6 +322,8 @@ func (s *JobService) finish(id string, status JobStatus, errMsg string, done int
 	st.job.HitCount = hits
 	st.job.TotalStakeSum = stake.Display(4)
 	st.job.TotalPaySum = pay.Display(4)
+	st.job.LastCheckpoint = done
+	st.job.LeaseUntil = time.Time{}
 	if done > 0 {
 		mean, err := sumX.Quo(mathcore.MustRat(done, 1))
 		if err == nil {

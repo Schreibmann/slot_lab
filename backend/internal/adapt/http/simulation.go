@@ -84,32 +84,39 @@ func (s *Server) runSimulation(w http.ResponseWriter, r *http.Request) {
 }
 
 type simulationJobDTO struct {
-	ID              string    `json:"id"`
-	VersionID       string    `json:"version_id"`
-	Seed            uint64    `json:"seed"`
-	StartIndex      uint64    `json:"start_index"`
-	TrialCount      int64     `json:"trial_count"`
-	CompletedTrials int64     `json:"completed_trials"`
-	Status          string    `json:"status"`
-	Error           string    `json:"error,omitempty"`
-	AlgorithmID     string    `json:"algorithm_id"`
-	MeanReturnX     string    `json:"mean_return_x,omitempty"`
-	HitRate         string    `json:"hit_rate,omitempty"`
-	HitCount        int64     `json:"hit_count"`
-	TotalStakeSum   string    `json:"total_stake_sum,omitempty"`
-	TotalPaySum     string    `json:"total_pay_sum,omitempty"`
-	CreatedAt       time.Time `json:"created_at"`
-	UpdatedAt       time.Time `json:"updated_at"`
+	ID              string     `json:"id"`
+	VersionID       string     `json:"version_id"`
+	Seed            uint64     `json:"seed"`
+	StartIndex      uint64     `json:"start_index"`
+	TrialCount      int64      `json:"trial_count"`
+	CompletedTrials int64      `json:"completed_trials"`
+	CheckpointEvery int64      `json:"checkpoint_every"`
+	LastCheckpoint  int64      `json:"last_checkpoint"`
+	WorkerID        string     `json:"worker_id,omitempty"`
+	LeaseUntil      *time.Time `json:"lease_until,omitempty"`
+	Status          string     `json:"status"`
+	Error           string     `json:"error,omitempty"`
+	AlgorithmID     string     `json:"algorithm_id"`
+	MeanReturnX     string     `json:"mean_return_x,omitempty"`
+	HitRate         string     `json:"hit_rate,omitempty"`
+	HitCount        int64      `json:"hit_count"`
+	TotalStakeSum   string     `json:"total_stake_sum,omitempty"`
+	TotalPaySum     string     `json:"total_pay_sum,omitempty"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
 }
 
 func toJobDTO(j simulation.Job) simulationJobDTO {
-	return simulationJobDTO{
+	dto := simulationJobDTO{
 		ID:              j.ID,
 		VersionID:       j.VersionID,
 		Seed:            j.Seed,
 		StartIndex:      j.StartIndex,
 		TrialCount:      j.TrialCount,
 		CompletedTrials: j.CompletedTrials,
+		CheckpointEvery: j.CheckpointEvery,
+		LastCheckpoint:  j.LastCheckpoint,
+		WorkerID:        j.WorkerID,
 		Status:          string(j.Status),
 		Error:           j.Error,
 		AlgorithmID:     j.AlgorithmID,
@@ -121,6 +128,11 @@ func toJobDTO(j simulation.Job) simulationJobDTO {
 		CreatedAt:       j.CreatedAt,
 		UpdatedAt:       j.UpdatedAt,
 	}
+	if !j.LeaseUntil.IsZero() {
+		t := j.LeaseUntil
+		dto.LeaseUntil = &t
+	}
+	return dto
 }
 
 func (s *Server) requireJobs(w http.ResponseWriter) bool {

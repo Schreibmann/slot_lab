@@ -56,6 +56,54 @@ func TestJobCompletesAndIsDeterministic(t *testing.T) {
 	}
 }
 
+func TestWorkerPoolBoundsConcurrency(t *testing.T) {
+	entry, err := catalog.Reference3x3PaylinesCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := simulation.NewJobServiceWithWorkers(func(versionID string) (mathcore.ModelDefinition, error) {
+		return entry.Definition, nil
+	}, 1)
+	if svc.WorkerSlots() != 1 {
+		t.Fatalf("slots=%d", svc.WorkerSlots())
+	}
+	j1, err := svc.Start(simulation.StartJobInput{VersionID: string(entry.VersionID), Seed: 1, TrialCount: 400})
+	if err != nil {
+		t.Fatal(err)
+	}
+	j2, err := svc.Start(simulation.StartJobInput{VersionID: string(entry.VersionID), Seed: 2, TrialCount: 400})
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(40 * time.Millisecond)
+	a, _ := svc.Get(j1.ID)
+	b, _ := svc.Get(j2.ID)
+	running := 0
+	if a.Status == simulation.JobRunning {
+		running++
+	}
+	if b.Status == simulation.JobRunning {
+		running++
+	}
+	if running > 1 {
+		t.Fatalf("expected at most 1 running with 1 worker, got a=%s b=%s", a.Status, b.Status)
+	}
+	deadline := time.Now().Add(8 * time.Second)
+	for time.Now().Before(deadline) {
+		a, _ = svc.Get(j1.ID)
+		b, _ = svc.Get(j2.ID)
+		if isDone(a.Status) && isDone(b.Status) {
+			return
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+	t.Fatal("jobs did not finish")
+}
+
+func isDone(st simulation.JobStatus) bool {
+	return st == simulation.JobCompleted || st == simulation.JobCancelled || st == simulation.JobFailed
+}
+
 func TestJobCancel(t *testing.T) {
 	entry, err := catalog.Reference3x3PaylinesCatalog()
 	if err != nil {

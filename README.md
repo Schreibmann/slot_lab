@@ -161,7 +161,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 - [x] Philox4x32-10 deterministic RNG adapter (`PHILOX4X32_10_V1`, golden vectors)
 - [ ] Durable job lifecycle в PostgreSQL
 - [x] In-memory async simulation jobs (`POST/GET/cancel /simulation-jobs`, progress polling)
-- [ ] Bounded worker pool + leases / checkpoints
+- [x] Bounded worker pool + leases / checkpoints (in-memory JobService)
 - [x] Partition-independent trial reproducibility (in-memory `RunTrials` + sync `POST /simulations`)
 - [x] Cancel / restart / progress (polling) — in-memory jobs
 - [x] Statistical aggregation и experiment reports (empirical mean X / hit rate; sync + jobs)
