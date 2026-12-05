@@ -2,6 +2,7 @@ package main
 
 import (
 	"flag"
+	"fmt"
 	"log"
 	"net/http"
 
@@ -10,6 +11,7 @@ import (
 	appauth "slotlab/internal/app/authoring"
 	"slotlab/internal/app/catalog"
 	"slotlab/internal/app/emulator"
+	"slotlab/internal/app/simulation"
 	"slotlab/internal/mathcore"
 )
 
@@ -30,7 +32,15 @@ func main() {
 	}
 
 	emu := emulator.NewServiceWithPreviews(mathcore.MustRat(10000, 1), entries, []emulator.PreviewEntry{preview})
-	handler := httpapi.NewServer(emu, auth)
+	jobs := simulation.NewJobService(func(versionID string) (mathcore.ModelDefinition, error) {
+		for _, e := range entries {
+			if string(e.VersionID) == versionID {
+				return e.Definition, nil
+			}
+		}
+		return mathcore.ModelDefinition{}, fmt.Errorf("%w: catalog version not found", simulation.ErrJobNotFound)
+	})
+	handler := httpapi.NewServer(emu, auth, jobs)
 
 	log.Printf("SLOT LAB listening on http://%s", *addr)
 	log.Printf("open the URL in a browser; API health: http://%s/api/health", *addr)

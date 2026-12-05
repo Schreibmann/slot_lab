@@ -12,6 +12,7 @@ import (
 
 	appauth "slotlab/internal/app/authoring"
 	"slotlab/internal/app/emulator"
+	"slotlab/internal/app/simulation"
 	"slotlab/internal/domain/authoring"
 	domem "slotlab/internal/domain/emulator"
 )
@@ -19,10 +20,11 @@ import (
 type Server struct {
 	emu  *emulator.Service
 	auth *appauth.Service
+	jobs *simulation.JobService
 }
 
-func NewServer(emu *emulator.Service, auth *appauth.Service) http.Handler {
-	s := &Server{emu: emu, auth: auth}
+func NewServer(emu *emulator.Service, auth *appauth.Service, jobs *simulation.JobService) http.Handler {
+	s := &Server{emu: emu, auth: auth, jobs: jobs}
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
 	r.Use(chimw.RealIP)

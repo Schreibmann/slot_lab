@@ -23,7 +23,7 @@ func TestAuthoringHTTPLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	emu := emulator.NewServiceWithPreviews(mathcore.MustRat(1000, 1), cat, nil)
-	handler := httpapi.NewServer(emu, auth)
+	handler := httpapi.NewServer(emu, auth, nil)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/templates", nil)
 	rec := httptest.NewRecorder()
