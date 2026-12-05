@@ -19,8 +19,8 @@
 | Слой | Технология |
 |---|---|
 | Backend / ядро | Go (модульный монолит) |
-| Frontend | React + TypeScript (планируется) |
-| БД | PostgreSQL |
+| Frontend | Static Math Lab + Emulator UI (React Builder — позже) |
+| БД | PostgreSQL (DDL skeleton; runtime пока in-memory) |
 | Деплой v1 | Один узел, workers в том же процессе |
 | Доступ v1 | Private lab (localhost / gate token) |
 
@@ -106,11 +106,11 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 |---|---|---|
 | 0 | Спецификации и mathematical baseline | Done |
 | 1 | Mathematical Core foundation | Done |
-| 2 | Persistence + Model Builder lifecycle | In progress (2A domain/memory; PG deferred) |
-| 3 | Math Lab analytical workflow | In progress (exact 3×5 analysis) |
-| 4 | Simulation jobs + Monte Carlo | Todo |
-| 5 | Slot Emulator | In progress (MVP HTTP + browser UI) |
-| 6 | Product integration + hardening | Todo |
+| 2 | Persistence + Model Builder lifecycle | In progress (2A done; PG DDL skeleton) |
+| 3 | Math Lab analytical workflow | Done (exact 3×3/3×5 + volatility + reports) |
+| 4 | Simulation jobs + Monte Carlo | In progress (in-memory jobs/pool; PG durable later) |
+| 5 | Slot Emulator | Done (MVP HTTP + browser UI) |
+| 6 | Product integration + hardening | In progress (static Math Lab UI, compare, obs) |
 | 7 | Advanced mathematical features | Backlog (вне v1) |
 
 ### Phase 0 — Specification and mathematical baseline
@@ -135,7 +135,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 
 ### Phase 2 — Persistence and Model Builder lifecycle
 
-- [ ] PostgreSQL + миграции (goose) + pgx/sqlc *(Phase 2B — после разрешения install зависимостей)*
+- [x] PostgreSQL DDL skeleton (`backend/db/migrations/0001_init.sql`) — без goose/pgx до install
 - [x] Model identity, drafts, optimistic revisions *(in-memory ports)*
 - [x] Canonical snapshots и content hashes
 - [x] Validation reports (через `mathcore.ModelDefinition.Validate`)
@@ -145,7 +145,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 - [x] HTTP API эмулятора (каталог / сессии / spin) — MVP
 - [x] HTTP API для authoring (models/drafts/snapshots/validate/versions/publish)
 - [x] Built-in templates (`GET /templates`, `POST /models/from-template`; 3×5 + 3×3)
-- [ ] PostgreSQL persistence (можно подключать — install разрешён)
+- [ ] PostgreSQL runtime adapter (goose/pgx/sqlc — после явного install)
 
 ### Phase 3 — Math Lab analytical workflow
 
@@ -155,6 +155,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 - [x] Exact analysis 3×3 — `mathcore.ExactAnalyze3x3` (+ catalog entries)
 - [x] Volatility / distribution metrics (`ExactBaseVolatility`, σ of base return X)
 - [x] Analysis reports, привязанные к immutable snapshots (`POST …/analyze`)
+- [x] Сравнение analysis reports (`POST /api/v1/analysis/compare`)
 
 ### Phase 4 — Simulation jobs and Monte Carlo
 
@@ -179,10 +180,11 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 ### Phase 6 — Product integration and hardening
 
 - [ ] React Model Builder
-- [ ] Math Lab dashboards / сравнение отчётов
-- [ ] Emulator UI
+- [x] Math Lab panels / сравнение отчётов (static UI + compare API)
+- [x] Emulator UI (static)
 - [x] Export/import декларативных definitions (`GET …/export`, `POST /imports`)
-- [ ] Observability, security, restore, release gates
+- [x] Observability basics (`/api/health` build/uptime/requests) + security headers
+- [ ] Restore drills / release gates / durable PG jobs
 
 ### Phase 7 — Advanced mathematical features (backlog)
 

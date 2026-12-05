@@ -40,12 +40,45 @@ main {
 h1 { margin: 0 0 0.4rem; font-size: 2rem; }
 .lead { color: var(--muted); margin: 0 0 1.5rem; }
 
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 1.25rem;
+}
+
+.tab {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+.tab.active {
+  background: color-mix(in srgb, var(--accent) 22%, var(--cell));
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+
 .controls, .hud, .log, .reels, .history, .ledger {
   background: color-mix(in srgb, var(--panel) 92%, black);
   border: 1px solid var(--line);
   border-radius: 14px;
   padding: 1rem;
   margin-bottom: 1rem;
+}
+
+input[type="text"], input[type="number"] {
+  font: inherit;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  padding: 0.65rem 0.9rem;
+  background: var(--cell);
+  color: var(--text);
+  width: 100%;
+}
+
+.lab-hud code {
+  font-size: 0.85rem;
 }
 
 .controls {

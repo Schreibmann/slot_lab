@@ -10,6 +10,13 @@ let publishedItems = [];
 let previewItems = [];
 let lastBiggestWinRoundId = "";
 
+let labModelId = "";
+let labDraftId = "";
+let labSnapshotId = "";
+let labReportId = "";
+let labSimJobId = "";
+let labSimTimer = null;
+
 function newIdempotencyKey() {
   if (crypto.randomUUID) return crypto.randomUUID();
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -42,6 +49,21 @@ function showError(msg) {
   }
   box.hidden = false;
   box.textContent = msg;
+}
+
+function setTab(name) {
+  const isLab = name === "lab";
+  el("panel-emulator").hidden = isLab;
+  el("panel-lab").hidden = !isLab;
+  el("page-title").textContent = isLab ? "Math Lab" : "Эмулятор";
+  el("page-lead").textContent = isLab
+    ? "Шаблоны, exact analysis, сравнение отчётов и Monte Carlo jobs."
+    : "Серверные исходы, виртуальные кредиты (VC). Без реальных денег.";
+  document.querySelectorAll(".tab").forEach((btn) => {
+    const on = btn.getAttribute("data-tab") === name;
+    btn.classList.toggle("active", on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  });
 }
 
 function setAutoSpin(active) {
@@ -181,6 +203,31 @@ function fillModelSelect() {
   }
 }
 
+function fillSimVersionSelect() {
+  const select = el("lab-sim-version");
+  select.innerHTML = "";
+  for (const item of publishedItems) {
+    const opt = document.createElement("option");
+    opt.value = item.version_id;
+    opt.textContent = `${item.label} (${item.mode})`;
+    select.appendChild(opt);
+  }
+}
+
+function updateLabIds() {
+  el("lab-model-id").textContent = labModelId || "—";
+  el("lab-draft-id").textContent = labDraftId || "—";
+  el("lab-snapshot-id").textContent = labSnapshotId || "—";
+  el("lab-report-id").textContent = labReportId || "—";
+  el("btn-lab-analyze").disabled = !labSnapshotId;
+}
+
+function formatMetrics(metrics) {
+  if (!metrics || typeof metrics !== "object") return String(metrics);
+  const keys = Object.keys(metrics).sort();
+  return keys.map((k) => `${k}: ${JSON.stringify(metrics[k])}`).join("\n");
+}
+
 async function loadCatalogs() {
   const [published, previews] = await Promise.all([
     api("/api/v1/catalog"),
@@ -189,6 +236,21 @@ async function loadCatalogs() {
   publishedItems = published.items || [];
   previewItems = previews.items || [];
   fillModelSelect();
+  fillSimVersionSelect();
+}
+
+async function loadTemplates() {
+  const data = await api("/api/v1/templates");
+  const select = el("lab-template");
+  select.innerHTML = "";
+  for (const item of data.items || []) {
+    const opt = document.createElement("option");
+    opt.value = item.id;
+    opt.textContent = `${item.id} — ${item.label || item.name || item.id}`;
+    select.appendChild(opt);
+  }
+  const preferred = [...select.options].find((o) => o.value.includes("3x3"));
+  if (preferred) select.value = preferred.value;
 }
 
 async function newSession() {
@@ -287,6 +349,110 @@ async function openRound(roundId) {
   renderRound(round);
 }
 
+async function labCreateFromTemplate() {
+  showError("");
+  const template_id = el("lab-template").value;
+  const name = el("lab-model-name").value.trim() || "Lab draft";
+  const data = await api("/api/v1/models/from-template", {
+    method: "POST",
+    body: JSON.stringify({ name, template_id }),
+  });
+  labModelId = data.model.id;
+  labDraftId = data.draft.id;
+  const snap = await api(`/api/v1/drafts/${labDraftId}/snapshots`, { method: "POST" });
+  labSnapshotId = snap.id;
+  labReportId = "";
+  updateLabIds();
+  el("lab-metrics").textContent = `Snapshot ${labSnapshotId} готов. Можно запускать Exact analyze (3×3 быстрее 3×5).`;
+  el("lab-left-id").value = "";
+  el("lab-right-id").value = "";
+}
+
+async function labAnalyze() {
+  showError("");
+  if (!labSnapshotId) throw new Error("нет snapshot");
+  el("lab-metrics").textContent = "Exact analyze… (может занять время на 3×5)";
+  const report = await api(`/api/v1/snapshots/${labSnapshotId}/analyze`, { method: "POST" });
+  labReportId = report.id;
+  updateLabIds();
+  el("lab-metrics").textContent = [
+    `report=${report.id}`,
+    `algorithm=${report.algorithm}`,
+    `evidence=${report.evidence_class}`,
+    `hash=${report.content_hash}`,
+    "",
+    formatMetrics(report.metrics),
+  ].join("\n");
+  if (!el("lab-left-id").value) {
+    el("lab-left-id").value = report.id;
+  } else if (!el("lab-right-id").value) {
+    el("lab-right-id").value = report.id;
+  }
+}
+
+async function labCompare() {
+  showError("");
+  const left_id = el("lab-left-id").value.trim();
+  const right_id = el("lab-right-id").value.trim();
+  if (!left_id || !right_id) throw new Error("нужны left_id и right_id");
+  const out = await api("/api/v1/analysis/compare", {
+    method: "POST",
+    body: JSON.stringify({ left_id, right_id }),
+  });
+  const deltas = Object.keys(out.deltas || {})
+    .sort()
+    .map((k) => `${k}: ${out.deltas[k]}`)
+    .join("\n");
+  el("lab-compare-out").textContent = [
+    `same_model=${out.same_model}  same_content_hash=${out.same_content_hash}`,
+    `left_hash=${out.left_content_hash}`,
+    `right_hash=${out.right_content_hash}`,
+    "",
+    deltas || "(no deltas)",
+  ].join("\n");
+}
+
+function stopSimPoll() {
+  if (labSimTimer) {
+    clearTimeout(labSimTimer);
+    labSimTimer = null;
+  }
+}
+
+function renderSimJob(job) {
+  el("lab-sim-out").textContent = JSON.stringify(job, null, 2);
+  const done = job.status === "COMPLETED" || job.status === "FAILED" || job.status === "CANCELLED";
+  el("btn-lab-sim-refresh").disabled = !labSimJobId;
+  if (!done && labSimJobId) {
+    stopSimPoll();
+    labSimTimer = setTimeout(() => {
+      labRefreshSim().catch((e) => showError(e.message));
+    }, 700);
+  }
+}
+
+async function labStartSim() {
+  showError("");
+  stopSimPoll();
+  const version_id = el("lab-sim-version").value;
+  const trial_count = Number(el("lab-sim-trials").value) || 1000;
+  const seed = Number(el("lab-sim-seed").value) || 1;
+  if (!version_id) throw new Error("нет catalog version");
+  const job = await api("/api/v1/simulation-jobs", {
+    method: "POST",
+    body: JSON.stringify({ version_id, trial_count, seed, start_index: 0 }),
+  });
+  labSimJobId = job.id;
+  renderSimJob(job);
+}
+
+async function labRefreshSim() {
+  showError("");
+  if (!labSimJobId) throw new Error("нет job");
+  const job = await api(`/api/v1/simulation-jobs/${labSimJobId}`);
+  renderSimJob(job);
+}
+
 el("btn-session").addEventListener("click", () => {
   newSession().catch((e) => showError(e.message));
 });
@@ -305,4 +471,25 @@ el("rounds-list").addEventListener("click", (ev) => {
   openRound(btn.getAttribute("data-round")).catch((e) => showError(e.message));
 });
 
-loadCatalogs().catch((e) => showError(e.message));
+document.querySelectorAll(".tab").forEach((btn) => {
+  btn.addEventListener("click", () => setTab(btn.getAttribute("data-tab")));
+});
+
+el("btn-lab-create").addEventListener("click", () => {
+  labCreateFromTemplate().catch((e) => showError(e.message));
+});
+el("btn-lab-analyze").addEventListener("click", () => {
+  labAnalyze().catch((e) => showError(e.message));
+});
+el("btn-lab-compare").addEventListener("click", () => {
+  labCompare().catch((e) => showError(e.message));
+});
+el("btn-lab-sim").addEventListener("click", () => {
+  labStartSim().catch((e) => showError(e.message));
+});
+el("btn-lab-sim-refresh").addEventListener("click", () => {
+  labRefreshSim().catch((e) => showError(e.message));
+});
+
+updateLabIds();
+Promise.all([loadCatalogs(), loadTemplates()]).catch((e) => showError(e.message));

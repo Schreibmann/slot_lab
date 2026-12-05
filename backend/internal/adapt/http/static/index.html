@@ -3,63 +3,135 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>SLOT LAB — Emulator</title>
+  <title>SLOT LAB</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <main>
     <header>
       <p class="brand">SLOT LAB</p>
-      <h1>Эмулятор</h1>
-      <p class="lead">Серверные исходы, виртуальные кредиты (VC). Без реальных денег.</p>
+      <h1 id="page-title">Эмулятор</h1>
+      <p class="lead" id="page-lead">Серверные исходы, виртуальные кредиты (VC). Без реальных денег.</p>
+      <nav class="tabs" aria-label="Разделы">
+        <button type="button" class="tab active" data-tab="emulator" aria-pressed="true">Эмулятор</button>
+        <button type="button" class="tab" data-tab="lab" aria-pressed="false">Math Lab</button>
+      </nav>
     </header>
 
-    <section class="controls">
-      <label>
-        Источник
-        <select id="source">
-          <option value="published">Published catalog</option>
-          <option value="preview">PREVIEW draft snapshot</option>
-        </select>
-      </label>
-      <label>
-        Модель
-        <select id="catalog"></select>
-      </label>
-      <button id="btn-session" type="button">Новая сессия</button>
-      <button id="btn-spin" type="button" disabled>Spin</button>
-      <button id="btn-auto" type="button" disabled aria-pressed="false">Авто</button>
-    </section>
+    <div id="panel-emulator" class="panel">
+      <section class="controls">
+        <label>
+          Источник
+          <select id="source">
+            <option value="published">Published catalog</option>
+            <option value="preview">PREVIEW draft snapshot</option>
+          </select>
+        </label>
+        <label>
+          Модель
+          <select id="catalog"></select>
+        </label>
+        <button id="btn-session" type="button">Новая сессия</button>
+        <button id="btn-spin" type="button" disabled>Spin</button>
+        <button id="btn-auto" type="button" disabled aria-pressed="false">Авто</button>
+      </section>
 
-    <section class="hud">
-      <div><span>Тип</span><strong id="session-kind">—</strong></div>
-      <div><span>Баланс</span><strong id="balance">—</strong></div>
-      <div><span>Ставка</span><strong id="stake">—</strong></div>
-      <div><span>Раунды</span><strong id="rounds">0</strong></div>
-      <div><span>Biggest win</span><strong id="biggest-win">0.0000 VC</strong></div>
-      <div><span>Сессия</span><code id="session-id">—</code></div>
-    </section>
+      <section class="hud">
+        <div><span>Тип</span><strong id="session-kind">—</strong></div>
+        <div><span>Баланс</span><strong id="balance">—</strong></div>
+        <div><span>Ставка</span><strong id="stake">—</strong></div>
+        <div><span>Раунды</span><strong id="rounds">0</strong></div>
+        <div><span>Biggest win</span><strong id="biggest-win">0.0000 VC</strong></div>
+        <div><span>Сессия</span><code id="session-id">—</code></div>
+      </section>
 
-    <p id="preview-banner" class="preview-banner" hidden>
-      PREVIEW — экспериментальная сессия на unpublished draft snapshot (не published catalog).
-    </p>
+      <p id="preview-banner" class="preview-banner" hidden>
+        PREVIEW — экспериментальная сессия на unpublished draft snapshot (не published catalog).
+      </p>
 
-    <section id="reels" class="reels" aria-live="polite"></section>
+      <section id="reels" class="reels" aria-live="polite"></section>
 
-    <section class="log">
-      <h2>Последний раунд</h2>
-      <pre id="round-log">Нет спинов</pre>
-    </section>
+      <section class="log">
+        <h2>Последний раунд</h2>
+        <pre id="round-log">Нет спинов</pre>
+      </section>
 
-    <section class="history">
-      <h2>История раундов</h2>
-      <ol id="rounds-list" class="history-list"></ol>
-    </section>
+      <section class="history">
+        <h2>История раундов</h2>
+        <ol id="rounds-list" class="history-list"></ol>
+      </section>
 
-    <section class="ledger">
-      <h2>Ledger VC</h2>
-      <ol id="ledger-list" class="history-list"></ol>
-    </section>
+      <section class="ledger">
+        <h2>Ledger VC</h2>
+        <ol id="ledger-list" class="history-list"></ol>
+      </section>
+    </div>
+
+    <div id="panel-lab" class="panel" hidden>
+      <section class="controls lab-controls">
+        <label>
+          Шаблон
+          <select id="lab-template"></select>
+        </label>
+        <label>
+          Имя модели
+          <input id="lab-model-name" type="text" value="Lab draft" />
+        </label>
+        <button id="btn-lab-create" type="button">Создать из шаблона</button>
+        <button id="btn-lab-analyze" type="button" disabled>Exact analyze</button>
+      </section>
+
+      <section class="hud lab-hud">
+        <div><span>Model</span><code id="lab-model-id">—</code></div>
+        <div><span>Draft</span><code id="lab-draft-id">—</code></div>
+        <div><span>Snapshot</span><code id="lab-snapshot-id">—</code></div>
+        <div><span>Report</span><code id="lab-report-id">—</code></div>
+      </section>
+
+      <section class="log">
+        <h2>Метрики отчёта</h2>
+        <pre id="lab-metrics">Создайте модель из шаблона (предпочтительно 3×3) и запустите Exact analyze.</pre>
+      </section>
+
+      <section class="controls lab-compare">
+        <label>
+          Left report id
+          <input id="lab-left-id" type="text" placeholder="analysis report id" />
+        </label>
+        <label>
+          Right report id
+          <input id="lab-right-id" type="text" placeholder="analysis report id" />
+        </label>
+        <button id="btn-lab-compare" type="button">Сравнить отчёты</button>
+      </section>
+
+      <section class="log">
+        <h2>Сравнение</h2>
+        <pre id="lab-compare-out">Укажите два report id и нажмите «Сравнить».</pre>
+      </section>
+
+      <section class="controls lab-sim">
+        <label>
+          Catalog version
+          <select id="lab-sim-version"></select>
+        </label>
+        <label>
+          Trials
+          <input id="lab-sim-trials" type="number" min="1" value="1000" />
+        </label>
+        <label>
+          Seed
+          <input id="lab-sim-seed" type="number" value="1" />
+        </label>
+        <button id="btn-lab-sim" type="button">Запустить MC job</button>
+        <button id="btn-lab-sim-refresh" type="button" disabled>Обновить job</button>
+      </section>
+
+      <section class="log">
+        <h2>Simulation job</h2>
+        <pre id="lab-sim-out">Нет job.</pre>
+      </section>
+    </div>
 
     <p id="error" class="error" hidden></p>
   </main>
