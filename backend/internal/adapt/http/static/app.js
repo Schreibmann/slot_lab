@@ -6,6 +6,9 @@ let sessionId = null;
 let autoSpinning = false;
 let autoTimer = null;
 let spinInFlight = false;
+let publishedItems = [];
+let previewItems = [];
+let lastBiggestWinRoundId = "";
 
 function newIdempotencyKey() {
   if (crypto.randomUUID) return crypto.randomUUID();
@@ -58,6 +61,12 @@ function stopAutoSpin() {
 }
 
 function renderSession(session) {
+  const kind = session.kind || "STANDARD";
+  el("session-kind").textContent = kind;
+  el("session-kind").classList.toggle("preview", kind === "PREVIEW");
+  el("preview-banner").hidden = kind !== "PREVIEW";
+  document.body.classList.toggle("preview-mode", kind === "PREVIEW");
+
   el("balance").textContent = session.balance + " VC";
   el("stake").textContent = session.stake_per_spin + " VC";
   el("rounds").textContent = session.round_count;
@@ -141,8 +150,6 @@ function renderLedger(items) {
   }
 }
 
-let lastBiggestWinRoundId = "";
-
 async function refreshHistory() {
   if (!sessionId) return;
   const [rounds, ledger] = await Promise.all([
@@ -153,32 +160,65 @@ async function refreshHistory() {
   renderLedger(ledger.items);
 }
 
-async function loadCatalog() {
-  const data = await api("/api/v1/catalog");
+function fillModelSelect() {
+  const source = el("source").value;
   const select = el("catalog");
   select.innerHTML = "";
-  for (const item of data.items || []) {
-    const opt = document.createElement("option");
-    opt.value = item.version_id;
-    opt.textContent = `${item.label} (${item.mode})`;
-    select.appendChild(opt);
+  if (source === "preview") {
+    for (const item of previewItems) {
+      const opt = document.createElement("option");
+      opt.value = item.snapshot_id;
+      opt.textContent = `${item.label} (rev ${item.draft_revision})`;
+      select.appendChild(opt);
+    }
+  } else {
+    for (const item of publishedItems) {
+      const opt = document.createElement("option");
+      opt.value = item.version_id;
+      opt.textContent = `${item.label} (${item.mode})`;
+      select.appendChild(opt);
+    }
   }
+}
+
+async function loadCatalogs() {
+  const [published, previews] = await Promise.all([
+    api("/api/v1/catalog"),
+    api("/api/v1/preview-snapshots"),
+  ]);
+  publishedItems = published.items || [];
+  previewItems = previews.items || [];
+  fillModelSelect();
 }
 
 async function newSession() {
   stopAutoSpin();
   showError("");
-  const version_id = el("catalog").value;
-  const data = await api("/api/v1/sessions", {
-    method: "POST",
-    body: JSON.stringify({ version_id }),
-  });
+  const source = el("source").value;
+  let data;
+  if (source === "preview") {
+    const snapshot_id = el("catalog").value;
+    if (!snapshot_id) throw new Error("нет preview snapshot");
+    data = await api("/api/v1/preview-sessions", {
+      method: "POST",
+      body: JSON.stringify({ snapshot_id }),
+    });
+  } else {
+    const version_id = el("catalog").value;
+    data = await api("/api/v1/sessions", {
+      method: "POST",
+      body: JSON.stringify({ version_id }),
+    });
+  }
   lastBiggestWinRoundId = data.session.biggest_win_round_id || "";
   renderSession(data.session);
   renderLedger(data.ledger || []);
   renderRounds([]);
   el("reels").innerHTML = "";
-  el("round-log").textContent = "Сессия создана. Нажмите Spin или Авто.";
+  const tip = data.session.kind === "PREVIEW"
+    ? "PREVIEW-сессия создана. Нажмите Spin или Авто."
+    : "Сессия создана. Нажмите Spin или Авто.";
+  el("round-log").textContent = tip;
 }
 
 async function spinOnce() {
@@ -256,10 +296,13 @@ el("btn-spin").addEventListener("click", () => {
 el("btn-auto").addEventListener("click", () => {
   toggleAutoSpin();
 });
+el("source").addEventListener("change", () => {
+  fillModelSelect();
+});
 el("rounds-list").addEventListener("click", (ev) => {
   const btn = ev.target.closest("button[data-round]");
   if (!btn) return;
   openRound(btn.getAttribute("data-round")).catch((e) => showError(e.message));
 });
 
-loadCatalog().catch((e) => showError(e.message));
+loadCatalogs().catch((e) => showError(e.message));

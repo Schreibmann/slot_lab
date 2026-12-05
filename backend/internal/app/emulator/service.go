@@ -24,6 +24,22 @@ type CatalogEntry struct {
 	ContentHash string
 }
 
+// PreviewEntry is an unpublished draft snapshot eligible for PREVIEW sessions only.
+type PreviewEntry struct {
+	SnapshotID      authoring.SnapshotID
+	DraftID         authoring.DraftID
+	ModelID         authoring.ModelID
+	Label           string
+	DraftRevision   int64
+	ProfileID       string
+	Mode            mathcore.EvalMode
+	Geometry        mathcore.Geometry
+	Definition      mathcore.ModelDefinition
+	ContentHash     string
+	ValidationID    authoring.ValidationID
+	ValidationStatus authoring.ValidationStatus
+}
+
 type sessionState struct {
 	session emulator.Session
 	ledger  []emulator.LedgerEntry
@@ -32,19 +48,27 @@ type sessionState struct {
 }
 
 type Service struct {
-	mu       sync.Mutex
-	catalog  []CatalogEntry
-	byVer    map[authoring.VersionID]CatalogEntry
-	sessions map[emulator.SessionID]*sessionState
-	initial  mathcore.Rat
-	now      func() time.Time
-	newID    func() string
+	mu        sync.Mutex
+	catalog   []CatalogEntry
+	byVer     map[authoring.VersionID]CatalogEntry
+	previews  []PreviewEntry
+	bySnap    map[authoring.SnapshotID]PreviewEntry
+	sessions  map[emulator.SessionID]*sessionState
+	initial   mathcore.Rat
+	now       func() time.Time
+	newID     func() string
 }
 
 func NewService(initialGrant mathcore.Rat, catalog []CatalogEntry) *Service {
+	return NewServiceWithPreviews(initialGrant, catalog, nil)
+}
+
+func NewServiceWithPreviews(initialGrant mathcore.Rat, catalog []CatalogEntry, previews []PreviewEntry) *Service {
 	s := &Service{
 		catalog:  append([]CatalogEntry(nil), catalog...),
 		byVer:    make(map[authoring.VersionID]CatalogEntry),
+		previews: append([]PreviewEntry(nil), previews...),
+		bySnap:   make(map[authoring.SnapshotID]PreviewEntry),
 		sessions: make(map[emulator.SessionID]*sessionState),
 		initial:  initialGrant,
 		now:      time.Now,
@@ -52,6 +76,9 @@ func NewService(initialGrant mathcore.Rat, catalog []CatalogEntry) *Service {
 	}
 	for _, e := range catalog {
 		s.byVer[e.VersionID] = e
+	}
+	for _, e := range previews {
+		s.bySnap[e.SnapshotID] = e
 	}
 	return s
 }
@@ -70,6 +97,14 @@ func (s *Service) ListCatalog() []CatalogEntry {
 	return out
 }
 
+func (s *Service) ListPreviews() []PreviewEntry {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]PreviewEntry, len(s.previews))
+	copy(out, s.previews)
+	return out
+}
+
 func (s *Service) CreateSession(versionID authoring.VersionID) (emulator.Session, []emulator.LedgerEntry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -77,20 +112,69 @@ func (s *Service) CreateSession(versionID authoring.VersionID) (emulator.Session
 	if !ok {
 		return emulator.Session{}, nil, emulator.ErrNotFound
 	}
-	def := entry.Definition
+	return s.openSession(sessionOpenInput{
+		kind:           emulator.SessionKindStandard,
+		versionID:      entry.VersionID,
+		modelID:        entry.ModelID,
+		definitionHash: entry.ContentHash,
+		def:            entry.Definition,
+	})
+}
+
+func (s *Service) CreatePreviewSession(snapshotID authoring.SnapshotID) (emulator.Session, []emulator.LedgerEntry, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	entry, ok := s.bySnap[snapshotID]
+	if !ok {
+		return emulator.Session{}, nil, emulator.ErrNotFound
+	}
+	if entry.ValidationStatus != authoring.ValidationPassed {
+		return emulator.Session{}, nil, emulator.ErrPreviewNotValidated
+	}
+	if err := entry.Definition.Validate(); err != nil {
+		return emulator.Session{}, nil, emulator.ErrPreviewNotValidated
+	}
+	return s.openSession(sessionOpenInput{
+		kind:           emulator.SessionKindPreview,
+		snapshotID:     entry.SnapshotID,
+		draftID:        entry.DraftID,
+		draftRevision:  entry.DraftRevision,
+		modelID:        entry.ModelID,
+		definitionHash: entry.ContentHash,
+		def:            entry.Definition,
+	})
+}
+
+type sessionOpenInput struct {
+	kind           emulator.SessionKind
+	versionID      authoring.VersionID
+	snapshotID     authoring.SnapshotID
+	draftID        authoring.DraftID
+	draftRevision  int64
+	modelID        authoring.ModelID
+	definitionHash string
+	def            mathcore.ModelDefinition
+}
+
+func (s *Service) openSession(in sessionOpenInput) (emulator.Session, []emulator.LedgerEntry, error) {
+	def := in.def
 	now := s.now().UTC()
 	sess := emulator.Session{
-		ID:             emulator.SessionID(s.newID()),
-		ModelVersionID: entry.VersionID,
-		ModelID:        entry.ModelID,
-		DefinitionHash: entry.ContentHash,
-		Status:         emulator.SessionActive,
-		Balance:        s.initial,
-		StakePerSpin:   defaultStake(def),
-		Geometry:       def.Geometry,
-		Mode:           def.Mode,
-		Lines:          append([][3]int(nil), def.Lines...),
-		Strips:         def.Strips,
+		ID:                emulator.SessionID(s.newID()),
+		Kind:              in.kind,
+		ModelVersionID:    in.versionID,
+		SnapshotID:        in.snapshotID,
+		DraftID:           in.draftID,
+		DraftRevision:     in.draftRevision,
+		ModelID:           in.modelID,
+		DefinitionHash:    in.definitionHash,
+		Status:            emulator.SessionActive,
+		Balance:           s.initial,
+		StakePerSpin:      defaultStake(def),
+		Geometry:          def.Geometry,
+		Mode:              def.Mode,
+		Lines:             append([][3]int(nil), def.Lines...),
+		Strips:            def.Strips,
 		PayoutScale:       def.PayoutScale,
 		RoundCount:        0,
 		BiggestWin:        mathcore.Zero(),
@@ -306,9 +390,17 @@ func toSpinView(sp mathcore.SpinResult, roundIndex int64) emulator.SpinView {
 }
 
 func (s *Service) SessionDTO(sess emulator.Session) map[string]string {
+	kind := sess.Kind
+	if kind == "" {
+		kind = emulator.SessionKindStandard
+	}
 	return map[string]string{
 		"id":                   string(sess.ID),
+		"kind":                 string(kind),
 		"version_id":           string(sess.ModelVersionID),
+		"snapshot_id":          string(sess.SnapshotID),
+		"draft_id":             string(sess.DraftID),
+		"draft_revision":       fmt.Sprintf("%d", sess.DraftRevision),
 		"status":               string(sess.Status),
 		"balance":              sess.Balance.Display(4),
 		"stake_per_spin":       sess.StakePerSpin.Display(4),

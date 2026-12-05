@@ -13,6 +13,7 @@ var (
 	ErrInsufficientBalance = errors.New("emulator: insufficient virtual balance")
 	ErrSessionClosed       = errors.New("emulator: session closed")
 	ErrInvariant           = errors.New("emulator: invariant violation")
+	ErrPreviewNotValidated = errors.New("emulator: preview snapshot not validated")
 )
 
 type SessionID string
@@ -26,6 +27,13 @@ const (
 	SessionClosed SessionStatus = "CLOSED"
 )
 
+type SessionKind string
+
+const (
+	SessionKindStandard SessionKind = "STANDARD"
+	SessionKindPreview  SessionKind = "PREVIEW"
+)
+
 type LedgerEntryType string
 
 const (
@@ -35,17 +43,21 @@ const (
 )
 
 type Session struct {
-	ID             SessionID
-	ModelVersionID authoring.VersionID
-	ModelID        authoring.ModelID
-	DefinitionHash string
-	Status         SessionStatus
-	Balance        mathcore.Rat
-	StakePerSpin   mathcore.Rat
-	Geometry       mathcore.Geometry
-	Mode           mathcore.EvalMode
-	Lines          [][3]int
-	Strips         [3][]mathcore.Symbol
+	ID                SessionID
+	Kind              SessionKind
+	ModelVersionID    authoring.VersionID
+	SnapshotID        authoring.SnapshotID
+	DraftID           authoring.DraftID
+	DraftRevision     int64
+	ModelID           authoring.ModelID
+	DefinitionHash    string
+	Status            SessionStatus
+	Balance           mathcore.Rat
+	StakePerSpin      mathcore.Rat
+	Geometry          mathcore.Geometry
+	Mode              mathcore.EvalMode
+	Lines             [][3]int
+	Strips            [3][]mathcore.Symbol
 	PayoutScale       mathcore.Rat
 	RoundCount        int64
 	BiggestWin        mathcore.Rat

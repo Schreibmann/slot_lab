@@ -29,7 +29,9 @@ func NewServer(emu *emulator.Service) http.Handler {
 
 	r.Get("/api/health", s.health)
 	r.Get("/api/v1/catalog", s.listCatalog)
+	r.Get("/api/v1/preview-snapshots", s.listPreviews)
 	r.Post("/api/v1/sessions", s.createSession)
+	r.Post("/api/v1/preview-sessions", s.createPreviewSession)
 	r.Get("/api/v1/sessions/{id}", s.getSession)
 	r.Get("/api/v1/sessions/{id}/ledger", s.listLedger)
 	r.Get("/api/v1/sessions/{id}/rounds", s.listRounds)
@@ -87,6 +89,26 @@ func (s *Server) listCatalog(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, map[string][]map[string]string{"items": out})
 }
 
+func (s *Server) listPreviews(w http.ResponseWriter, _ *http.Request) {
+	items := s.emu.ListPreviews()
+	out := make([]map[string]string, 0, len(items))
+	for _, e := range items {
+		out = append(out, map[string]string{
+			"snapshot_id":    string(e.SnapshotID),
+			"draft_id":       string(e.DraftID),
+			"model_id":       string(e.ModelID),
+			"label":          e.Label,
+			"draft_revision": fmt.Sprintf("%d", e.DraftRevision),
+			"profile_id":     e.ProfileID,
+			"mode":           string(e.Mode),
+			"geometry":       formatGeo(e.Geometry.ReelCount, e.Geometry.VisibleRows),
+			"content_hash":   e.ContentHash,
+			"validation":     string(e.ValidationStatus),
+		})
+	}
+	writeJSON(w, http.StatusOK, map[string][]map[string]string{"items": out})
+}
+
 func formatGeo(reels, rows int) string {
 	return fmt.Sprintf("%dx%d", reels, rows)
 }
@@ -112,6 +134,27 @@ func (s *Server) createSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	sess, ledger, err := s.emu.CreateSession(authoring.VersionID(req.VersionID))
+	if err != nil {
+		mapErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, sessionCreatedResp{
+		Session: s.emu.SessionDTO(sess),
+		Ledger:  ledger,
+	})
+}
+
+type createPreviewSessionReq struct {
+	SnapshotID string `json:"snapshot_id"`
+}
+
+func (s *Server) createPreviewSession(w http.ResponseWriter, r *http.Request) {
+	var req createPreviewSessionReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.SnapshotID == "" {
+		writeErr(w, http.StatusBadRequest, "snapshot_id required")
+		return
+	}
+	sess, ledger, err := s.emu.CreatePreviewSession(authoring.SnapshotID(req.SnapshotID))
 	if err != nil {
 		mapErr(w, err)
 		return
@@ -193,6 +236,8 @@ func mapErr(w http.ResponseWriter, err error) {
 	case errors.Is(err, domem.ErrInsufficientBalance):
 		writeErr(w, http.StatusConflict, err.Error())
 	case errors.Is(err, domem.ErrSessionClosed):
+		writeErr(w, http.StatusConflict, err.Error())
+	case errors.Is(err, domem.ErrPreviewNotValidated):
 		writeErr(w, http.StatusConflict, err.Error())
 	default:
 		writeErr(w, http.StatusInternalServerError, err.Error())

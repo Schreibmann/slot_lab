@@ -6,6 +6,8 @@ import (
 	"net/http"
 
 	httpapi "slotlab/internal/adapt/http"
+	"slotlab/internal/adapt/memory"
+	appauth "slotlab/internal/app/authoring"
 	"slotlab/internal/app/catalog"
 	"slotlab/internal/app/emulator"
 	"slotlab/internal/mathcore"
@@ -19,11 +21,20 @@ func main() {
 	if err != nil {
 		log.Fatalf("catalog: %v", err)
 	}
-	emu := emulator.NewService(mathcore.MustRat(10000, 1), entries)
+
+	store := memory.NewAuthoringStore()
+	auth := appauth.NewService(store)
+	preview, err := catalog.SeedDefaultPreview(auth)
+	if err != nil {
+		log.Fatalf("preview seed: %v", err)
+	}
+
+	emu := emulator.NewServiceWithPreviews(mathcore.MustRat(10000, 1), entries, []emulator.PreviewEntry{preview})
 	handler := httpapi.NewServer(emu)
 
 	log.Printf("SLOT LAB listening on http://%s", *addr)
 	log.Printf("open the URL in a browser; API health: http://%s/api/health", *addr)
+	log.Printf("preview snapshot ready: %s (rev %d)", preview.SnapshotID, preview.DraftRevision)
 	if err := http.ListenAndServe(*addr, handler); err != nil {
 		log.Fatal(err)
 	}

@@ -6,6 +6,7 @@ import (
 
 	"slotlab/internal/app/catalog"
 	"slotlab/internal/app/emulator"
+	"slotlab/internal/domain/authoring"
 	domem "slotlab/internal/domain/emulator"
 	"slotlab/internal/mathcore"
 )
@@ -133,6 +134,9 @@ func TestSpinIdempotency(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if sess.Kind != domem.SessionKindStandard {
+		t.Fatalf("kind=%s", sess.Kind)
+	}
 	sess1, round1, err := svc.Spin(sess.ID, "same-key")
 	if err != nil {
 		t.Fatal(err)
@@ -156,5 +160,75 @@ func TestSpinIdempotency(t *testing.T) {
 	}
 	if len(entries) != 3 {
 		t.Fatalf("ledger grew on idempotent replay: %d", len(entries))
+	}
+}
+
+func TestCreatePreviewSession(t *testing.T) {
+	cat, err := catalog.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	preview := emulator.PreviewEntry{
+		SnapshotID:       "snap-preview-1",
+		DraftID:          "draft-1",
+		ModelID:          "model-1",
+		Label:            "test preview",
+		DraftRevision:    2,
+		ProfileID:        cat[0].ProfileID,
+		Mode:             cat[0].Mode,
+		Geometry:         cat[0].Geometry,
+		Definition:       cat[0].Definition,
+		ContentHash:      "hash-preview",
+		ValidationID:     "val-1",
+		ValidationStatus: authoring.ValidationPassed,
+	}
+	svc := emulator.NewServiceWithPreviews(mathcore.MustRat(1000, 1), cat, []emulator.PreviewEntry{preview})
+
+	listed := svc.ListPreviews()
+	if len(listed) != 1 || listed[0].SnapshotID != preview.SnapshotID {
+		t.Fatalf("previews=%+v", listed)
+	}
+
+	sess, ledger, err := svc.CreatePreviewSession(preview.SnapshotID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sess.Kind != domem.SessionKindPreview {
+		t.Fatalf("kind=%s", sess.Kind)
+	}
+	if sess.SnapshotID != preview.SnapshotID || sess.DraftRevision != 2 {
+		t.Fatalf("pin mismatch: %+v", sess)
+	}
+	if sess.ModelVersionID != "" {
+		t.Fatalf("preview must not pin published version: %s", sess.ModelVersionID)
+	}
+	if len(ledger) != 1 || ledger[0].Type != domem.LedgerInitialGrant {
+		t.Fatalf("ledger=%+v", ledger)
+	}
+	dto := svc.SessionDTO(sess)
+	if dto["kind"] != "PREVIEW" || dto["snapshot_id"] != string(preview.SnapshotID) {
+		t.Fatalf("dto=%v", dto)
+	}
+
+	_, _, err = svc.Spin(sess.ID, "preview-spin")
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestCreatePreviewSessionRequiresValidation(t *testing.T) {
+	cat, err := catalog.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	preview := emulator.PreviewEntry{
+		SnapshotID:       "snap-bad",
+		Definition:       cat[0].Definition,
+		ValidationStatus: authoring.ValidationFailed,
+	}
+	svc := emulator.NewServiceWithPreviews(mathcore.MustRat(1000, 1), cat, []emulator.PreviewEntry{preview})
+	_, _, err = svc.CreatePreviewSession(preview.SnapshotID)
+	if err != domem.ErrPreviewNotValidated {
+		t.Fatalf("err=%v", err)
 	}
 }
