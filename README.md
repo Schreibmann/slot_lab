@@ -4,14 +4,7 @@
 
 > Это исследовательский и учебный инструмент. Реальных денег, платежей и вывода средств нет.
 
-## Статус
-
-| Область | Состояние |
-|---|---|
-| Нормативные спецификации | Готовы (`docs/specs/`) |
-| System design v1 | Принят (`docs/superpowers/specs/`) |
-| Mathematical Core (Phase 1) | Реализован в `backend/internal/mathcore` |
-| API, PostgreSQL, UI | По roadmap — следующие фазы |
+Актуальный прогресс по фазам — в конце файла: [Статус и roadmap](#статус-и-roadmap).
 
 ## Возможности (продукт)
 
@@ -80,13 +73,92 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 4. Выплаты и RTP — точная рациональная арифметика (`math/big.Rat`), без binary float на критичном пути.
 5. Вероятности не адаптируются под баланс, историю или поведение игрока.
 
-## Roadmap (кратко)
+## Статус и roadmap
 
-1. ~~Mathematical Core~~  
-2. Persistence + lifecycle Model Builder  
-3. Exact analysis  
-4. Simulation jobs / Monte Carlo  
-5. Slot Emulator (сессии, ledger)  
-6. React UI и hardening  
+Живой трекер прогресса. Нормативные формулировки фаз — в [docs/specs/14_NON_FUNCTIONAL_REQUIREMENTS_AND_ROADMAP.md](docs/specs/14_NON_FUNCTIONAL_REQUIREMENTS_AND_ROADMAP.md). Обновлять этот раздел при завершении фазы или крупного deliverable.
 
-Подробности: [docs/specs/14_NON_FUNCTIONAL_REQUIREMENTS_AND_ROADMAP.md](docs/specs/14_NON_FUNCTIONAL_REQUIREMENTS_AND_ROADMAP.md).
+### Сводка
+
+| Phase | Тема | Статус |
+|---|---|---|
+| 0 | Спецификации и mathematical baseline | Done |
+| 1 | Mathematical Core foundation | Done |
+| 2 | Persistence + Model Builder lifecycle | Todo |
+| 3 | Math Lab analytical workflow | Todo |
+| 4 | Simulation jobs + Monte Carlo | Todo |
+| 5 | Slot Emulator | Todo |
+| 6 | Product integration + hardening | Todo |
+| 7 | Advanced mathematical features | Backlog (вне v1) |
+
+### Phase 0 — Specification and mathematical baseline
+
+- [x] Границы продукта и терминология
+- [x] Domain Model и lifecycle-документы
+- [x] Model Definition + Mathematical Core contracts
+- [x] RNG и exact arithmetic contracts
+- [x] Reference fixtures 3×5 / 3×3
+- [x] System design v1 и ADR baseline
+
+### Phase 1 — Mathematical Core foundation
+
+- [x] Exact rational arithmetic (`math/big.Rat`)
+- [x] Reference reel strips + SHA-256 gates
+- [x] Visible-grid / stop→window
+- [x] Paylines и All Ways evaluators
+- [x] Wild, Scatter, Free Spins (non-retrigger)
+- [x] Spin + paid-round aggregation
+- [x] Unit / property / golden tests (`backend/internal/mathcore`)
+- [ ] Полный exact RTP enumeration по всем stop triplets (перенесено в Phase 3)
+
+### Phase 2 — Persistence and Model Builder lifecycle
+
+- [ ] PostgreSQL + миграции (goose) + pgx/sqlc
+- [ ] Model identity, drafts, optimistic revisions
+- [ ] Canonical snapshots и content hashes
+- [ ] Validation reports
+- [ ] Model Version + publication / withdrawal
+- [ ] Template / clone workflows
+- [ ] Application use cases + HTTP API для authoring
+
+### Phase 3 — Math Lab analytical workflow
+
+- [ ] Exact analysis для конечных state spaces (в т.ч. 1e6 stop triplets)
+- [ ] RTP / hit-frequency / bonus metrics с method labels
+- [ ] Volatility / distribution (где поддерживается)
+- [ ] Fixed payout-scale calibration
+- [ ] Analysis reports, привязанные к immutable snapshots
+
+### Phase 4 — Simulation jobs and Monte Carlo
+
+- [ ] Philox4x32-10 deterministic RNG adapter
+- [ ] Durable job lifecycle в PostgreSQL
+- [ ] Bounded worker pool + leases / checkpoints
+- [ ] Partition-independent trial reproducibility
+- [ ] Cancel / restart / progress (polling)
+- [ ] Statistical aggregation и experiment reports
+
+### Phase 5 — Slot Emulator
+
+- [ ] Catalog опубликованных версий
+- [ ] Session pin + `SESSION_INITIAL_VC_GRANT`
+- [ ] Immutable VC ledger + balance projection
+- [ ] Paid rounds / feature spins, idempotency
+- [ ] History и read-only replay
+
+### Phase 6 — Product integration and hardening
+
+- [ ] React Model Builder
+- [ ] Math Lab dashboards / сравнение отчётов
+- [ ] Emulator UI
+- [ ] Export/import декларативных definitions
+- [ ] Observability, security, restore, release gates
+
+### Phase 7 — Advanced mathematical features (backlog)
+
+Отдельные спеки до реализации: Cluster Pays, Cascading/Tumbling, sticky Wild, retrigger bonuses, variable reel heights, progressive VC jackpots, multi-stage bonus, sensitivity / optimization.
+
+### Как обновлять
+
+1. Менять чекбоксы и таблицу сводки в этом разделе.
+2. При необходимости добавлять ссылку на plan в `docs/superpowers/plans/`.
+3. Не дублировать длинные exit criteria здесь — они остаются в `14_…ROADMAP`.
