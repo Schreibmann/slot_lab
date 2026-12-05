@@ -9,6 +9,9 @@ type ModelDefinition struct {
 	Lines         [][3]int
 	PayoutScale   Rat
 	Capabilities  []string
+	Symbols       []SymbolMeta
+	Paytable      map[Symbol]Rat
+	Features      FeatureRules
 }
 
 func (d ModelDefinition) Validate() error {

@@ -8,7 +8,8 @@
 
 ## Возможности (продукт)
 
-- **Math Lab / Model Builder** — черновики, snapshot, валидация, версии, публикация
+- **Конструктор модели (`/builder/`)** — визуальный UI на русском без JSON: шаблон → барабаны/линии/выплаты → проверка → шансы → публикация → играть
+- **Math Lab API** — черновики, snapshot, валидация, версии, публикация
 - **Общее математическое ядро** — одна реализация для игры, exact analysis и симуляций
 - **Эмулятор** — сессии на опубликованных версиях, ledger VC, idempotent spins
 - **Эксперименты** — durable jobs, детерминированный Philox RNG, воспроизводимость
@@ -96,6 +97,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 | [docs/specs/DOMAIN_MODEL.md](docs/specs/DOMAIN_MODEL.md) | Предметная модель |
 | [docs/specs/15_ARCHITECTURE_DECISION_LOG.md](docs/specs/15_ARCHITECTURE_DECISION_LOG.md) | Журнал ADR |
 | [docs/superpowers/specs/2026-12-04-slot-lab-system-design.md](docs/superpowers/specs/2026-12-04-slot-lab-system-design.md) | System design v1 |
+| [docs/superpowers/specs/2026-12-05-nontech-model-builder-design.md](docs/superpowers/specs/2026-12-05-nontech-model-builder-design.md) | Визуальный Model Builder без JSON |
 | [docs/superpowers/plans/2026-12-05-mathcore-phase1.md](docs/superpowers/plans/2026-12-05-mathcore-phase1.md) | План Phase 1 (mathcore) |
 | [docs/superpowers/plans/2026-12-05-phase2-model-lifecycle.md](docs/superpowers/plans/2026-12-05-phase2-model-lifecycle.md) | План Phase 2 (lifecycle 2A/2B) |
 | [docs/specs/models/](docs/specs/models/) | Математические fixtures 3×5 / 3×3 |
@@ -124,7 +126,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 | 3 | Math Lab analytical workflow | Done (exact 3×3/3×5 + volatility + reports) |
 | 4 | Simulation jobs + Monte Carlo | Done (file or PG durable jobs + worker pool) |
 | 5 | Slot Emulator | Done (MVP HTTP + browser UI) |
-| 6 | Product integration + hardening | In progress (React Builder MVP; certify later) |
+| 6 | Product integration + hardening | In progress (visual RU Builder; certify later) |
 | 7 | Advanced mathematical features | Backlog (вне v1) |
 
 ### Phase 0 — Specification and mathematical baseline
@@ -194,16 +196,17 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 
 ### Phase 6 — Product integration and hardening
 
-- [x] React Model Builder MVP (`frontend/`, served at `/builder/`)
+- [x] React Model Builder (`frontend/`, `/builder/`) — визуальный RU UI без JSON
+- [x] Declarative paytable/features в `ModelDefinition` + RuleBook в evaluators
 - [x] Math Lab panels / сравнение отчётов (static UI + compare API)
-- [x] Emulator UI (static)
+- [x] Emulator UI (static) + deep-link `?snapshot=` / `?version=` из Builder
 - [x] Export/import декларативных definitions (`GET …/export`, `POST /imports`)
 - [x] Observability basics (`/api/health` build/uptime/requests) + security headers
 - [x] Optional lab gate token + rate limits on expensive POST
 - [x] Release gates script (`scripts/release-gates.ps1`) + file-job restore drill
 - [x] Durable PG jobs + migrate restore path (`DATABASE_URL`, docker compose)
 - [x] Durable emulator sessions in PostgreSQL (resume after restart)
-- [ ] Full release certification suite / richer Builder form sections
+- [ ] Full release certification suite
 
 ### Phase 7 — Advanced mathematical features (backlog)
 

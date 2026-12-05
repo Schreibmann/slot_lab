@@ -13,20 +13,15 @@ func CountScatter(grid [][]Symbol) int {
 }
 
 func scatterThreshold(count int) (mult int64, freeSpins int) {
-	switch {
-	case count >= 5:
-		return 30, 20
-	case count == 4:
-		return 8, 12
-	case count == 3:
-		return 2, 8
-	default:
-		return 0, 0
-	}
+	return DefaultRuleBook().ScatterAward(count)
 }
 
 func ScatterOutcome(count int, totalStake, payoutScale Rat, grantFreeSpins bool) (Rat, int) {
-	mult, fs := scatterThreshold(count)
+	return ScatterOutcomeWithRules(count, totalStake, payoutScale, grantFreeSpins, DefaultRuleBook())
+}
+
+func ScatterOutcomeWithRules(count int, totalStake, payoutScale Rat, grantFreeSpins bool, rules RuleBook) (Rat, int) {
+	mult, fs := rules.ScatterAward(count)
 	if !grantFreeSpins {
 		fs = 0
 	}

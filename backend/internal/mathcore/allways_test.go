@@ -30,6 +30,7 @@ func TestEvaluateAllWaysBetPerWay(t *testing.T) {
 		grid,
 		mathcore.MustRat(27, 1),
 		mathcore.MustRat(1, 1),
+		mathcore.RuleBook{},
 	)
 	if err != nil {
 		t.Fatal(err)

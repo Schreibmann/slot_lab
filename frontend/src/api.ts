@@ -49,6 +49,21 @@ export type CompareResult = {
   deltas: Record<string, string>
 }
 
+export type ModelVersion = {
+  id: string
+  model_id: string
+  snapshot_id: string
+  content_hash: string
+  label: string
+}
+
+export type Publication = {
+  id: string
+  version_id: string
+  model_id: string
+  status: string
+}
+
 function token(): string {
   return sessionStorage.getItem('slotlab_gate_token') || ''
 }
@@ -185,5 +200,26 @@ export function parseCreatedFromTemplate(data: unknown): { model: Model; draft: 
   return {
     model: parseModel(data.model),
     draft: parseDraft(data.draft),
+  }
+}
+
+export function parseVersion(data: unknown): ModelVersion {
+  if (!isRecord(data)) throw new Error('invalid version')
+  return {
+    id: requireString(data, 'id'),
+    model_id: requireString(data, 'model_id'),
+    snapshot_id: requireString(data, 'snapshot_id'),
+    content_hash: requireString(data, 'content_hash'),
+    label: typeof data.label === 'string' ? data.label : '',
+  }
+}
+
+export function parsePublication(data: unknown): Publication {
+  if (!isRecord(data)) throw new Error('invalid publication')
+  return {
+    id: requireString(data, 'id'),
+    version_id: requireString(data, 'version_id'),
+    model_id: requireString(data, 'model_id'),
+    status: requireString(data, 'status'),
   }
 }

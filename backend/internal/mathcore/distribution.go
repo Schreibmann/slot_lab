@@ -31,7 +31,7 @@ func ExactAnalyzeDefinition(def ModelDefinition) (ExactBaseMetrics, ExactVolatil
 	if err := def.Validate(); err != nil {
 		return ExactBaseMetrics{}, ExactVolatilityMetrics{}, err
 	}
-	base, err := ExactAnalyze(def.Strips, def.Geometry, def.Mode, def.Lines)
+	base, err := ExactAnalyze(def.Strips, def.Geometry, def.Mode, def.Lines, RuleBookFromDefinition(def))
 	if err != nil {
 		return ExactBaseMetrics{}, ExactVolatilityMetrics{}, err
 	}
@@ -145,6 +145,7 @@ func analysisStake(def ModelDefinition) (StakeContext, error) {
 			PayoutScale: def.PayoutScale,
 			Mode:        EvalPaylines,
 			Lines:       def.Lines,
+			Rules:       RuleBookFromDefinition(def),
 		}, nil
 	case EvalAllWays:
 		rows := int64(def.Geometry.VisibleRows)
@@ -155,6 +156,7 @@ func analysisStake(def ModelDefinition) (StakeContext, error) {
 			PayoutScale: def.PayoutScale,
 			Mode:        EvalAllWays,
 			Lines:       nil,
+			Rules:       RuleBookFromDefinition(def),
 		}, nil
 	default:
 		return StakeContext{}, ErrUnsupported

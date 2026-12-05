@@ -507,5 +507,39 @@ el("lab-token").addEventListener("change", () => {
   loadCatalogs().catch((e) => showError(e.message));
 });
 
+async function bootFromQuery() {
+  const q = new URLSearchParams(window.location.search);
+  const version = q.get("version");
+  const snapshot = q.get("snapshot");
+  if (!version && !snapshot) return;
+  setTab("emulator");
+  if (snapshot) {
+    el("source").value = "preview";
+    fillModelSelect();
+    el("catalog").value = snapshot;
+    if (![...el("catalog").options].some((o) => o.value === snapshot)) {
+      const opt = document.createElement("option");
+      opt.value = snapshot;
+      opt.textContent = snapshot;
+      el("catalog").appendChild(opt);
+      el("catalog").value = snapshot;
+    }
+  } else if (version) {
+    el("source").value = "published";
+    fillModelSelect();
+    el("catalog").value = version;
+    if (![...el("catalog").options].some((o) => o.value === version)) {
+      const opt = document.createElement("option");
+      opt.value = version;
+      opt.textContent = version;
+      el("catalog").appendChild(opt);
+      el("catalog").value = version;
+    }
+  }
+  await newSession();
+}
+
 updateLabIds();
-Promise.all([loadCatalogs(), loadTemplates()]).catch((e) => showError(e.message));
+Promise.all([loadCatalogs(), loadTemplates()])
+  .then(() => bootFromQuery())
+  .catch((e) => showError(e.message));

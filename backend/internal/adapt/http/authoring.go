@@ -593,10 +593,33 @@ func (s *Server) publishVersion(w http.ResponseWriter, r *http.Request) {
 	if !s.requireAuth(w) {
 		return
 	}
-	pub, err := s.auth.Publish(authoring.VersionID(chi.URLParam(r, "versionID")))
+	versionID := authoring.VersionID(chi.URLParam(r, "versionID"))
+	pub, err := s.auth.Publish(versionID)
 	if err != nil {
 		mapAuthoringErr(w, err)
 		return
+	}
+	if s.emu != nil {
+		if ver, err := s.auth.GetVersion(versionID); err == nil {
+			if snap, err := s.auth.GetSnapshot(ver.SnapshotID); err == nil {
+				if def, err := appauth.DecodeModelDefinition(snap.Definition); err == nil {
+					label := ver.Label
+					if label == "" {
+						label = string(ver.ID)
+					}
+					s.emu.RegisterCatalog(emulator.CatalogEntry{
+						VersionID:   ver.ID,
+						ModelID:     ver.ModelID,
+						Label:       label,
+						ProfileID:   def.ProfileID,
+						Mode:        def.Mode,
+						Geometry:    def.Geometry,
+						Definition:  def,
+						ContentHash: ver.ContentHash,
+					})
+				}
+			}
+		}
 	}
 	writeJSON(w, http.StatusCreated, toPublicationDTO(pub))
 }

@@ -39,6 +39,7 @@ func EvaluatePaylines(
 	lines [][3]int,
 	betPerLine Rat,
 	payoutScale Rat,
+	rules RuleBook,
 ) ([]StandardWin, Rat, error) {
 	rows, err := paylineGridRows(grid)
 	if err != nil {
@@ -57,7 +58,7 @@ func EvaluatePaylines(
 			grid[1][line[1]],
 			grid[2][line[2]],
 		}
-		sym, mult, ok := bestStandardAward(cells)
+		sym, mult, ok := bestStandardAward(cells, rules)
 		if !ok {
 			continue
 		}

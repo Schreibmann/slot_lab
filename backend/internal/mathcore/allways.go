@@ -20,6 +20,7 @@ func EvaluateAllWays(
 	grid [][]Symbol,
 	totalStake Rat,
 	payoutScale Rat,
+	rules RuleBook,
 ) ([]StandardWin, Rat, error) {
 	rows, err := paylineGridRows(grid)
 	if err != nil {
@@ -40,7 +41,7 @@ func EvaluateAllWays(
 			grid[1][way[1]],
 			grid[2][way[2]],
 		}
-		sym, mult, ok := bestStandardAward(cells)
+		sym, mult, ok := bestStandardAward(cells, rules)
 		if !ok {
 			continue
 		}

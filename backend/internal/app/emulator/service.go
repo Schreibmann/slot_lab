@@ -45,6 +45,7 @@ type sessionState struct {
 	ledger  []emulator.LedgerEntry
 	rounds  []emulator.RoundView
 	idem    map[string]emulator.RoundView
+	rules   mathcore.RuleBook
 }
 
 type Service struct {
@@ -102,6 +103,7 @@ func (s *Service) persistLocked(st *sessionState) {
 		Session: st.session,
 		Ledger:  append([]emulator.LedgerEntry(nil), st.ledger...),
 		Rounds:  append([]emulator.RoundView(nil), st.rounds...),
+		Rules:   st.rules,
 	})
 }
 
@@ -127,11 +129,16 @@ func (s *Service) ResumeFromRepository() (int, error) {
 			}
 		}
 		s.mu.Lock()
+		rules := bundle.Rules
+		if len(rules.Multipliers) == 0 {
+			rules = mathcore.DefaultRuleBook()
+		}
 		s.sessions[id] = &sessionState{
 			session: bundle.Session,
 			ledger:  append([]emulator.LedgerEntry(nil), bundle.Ledger...),
 			rounds:  append([]emulator.RoundView(nil), bundle.Rounds...),
 			idem:    idem,
+			rules:   rules,
 		}
 		s.mu.Unlock()
 		loaded++
@@ -159,6 +166,24 @@ func (s *Service) ListPreviews() []PreviewEntry {
 	out := make([]PreviewEntry, len(s.previews))
 	copy(out, s.previews)
 	return out
+}
+
+// RegisterCatalog upserts a published version into the playable catalog.
+func (s *Service) RegisterCatalog(entry CatalogEntry) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, exists := s.byVer[entry.VersionID]; exists {
+		for i := range s.catalog {
+			if s.catalog[i].VersionID == entry.VersionID {
+				s.catalog[i] = entry
+				break
+			}
+		}
+		s.byVer[entry.VersionID] = entry
+		return
+	}
+	s.catalog = append(s.catalog, entry)
+	s.byVer[entry.VersionID] = entry
 }
 
 // RegisterPreview upserts an unpublished validated snapshot into the preview catalog.
@@ -268,6 +293,7 @@ func (s *Service) openSession(in sessionOpenInput) (emulator.Session, []emulator
 		ledger:  []emulator.LedgerEntry{grant},
 		rounds:  nil,
 		idem:    make(map[string]emulator.RoundView),
+		rules:   mathcore.RuleBookFromDefinition(in.def),
 	}
 	s.sessions[sess.ID] = st
 	s.persistLocked(st)
@@ -367,6 +393,7 @@ func (s *Service) Spin(id emulator.SessionID, idempotencyKey string) (emulator.S
 		PayoutScale: sess.PayoutScale,
 		Mode:        sess.Mode,
 		Lines:       sess.Lines,
+		Rules:       st.rules,
 	}
 
 	baseStops, err := adaptrng.DrawReelStops(100)

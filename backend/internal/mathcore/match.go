@@ -4,7 +4,7 @@ var regularSymbols = []Symbol{
 	SymbolCherry, SymbolLemon, SymbolGrape, SymbolBell, SymbolClover, SymbolSeven,
 }
 
-func bestStandardAward(cells [3]Symbol) (Symbol, Rat, bool) {
+func bestStandardAward(cells [3]Symbol, rules RuleBook) (Symbol, Rat, bool) {
 	allWild := true
 	for _, c := range cells {
 		if c != SymbolWild {
@@ -13,7 +13,7 @@ func bestStandardAward(cells [3]Symbol) (Symbol, Rat, bool) {
 		}
 	}
 	if allWild {
-		return SymbolWild, StandardMultiplier(SymbolWild), true
+		return SymbolWild, rules.Multiplier(SymbolWild), true
 	}
 
 	var bestSym Symbol
@@ -23,7 +23,7 @@ func bestStandardAward(cells [3]Symbol) (Symbol, Rat, bool) {
 		if !lineMatchesSymbol(cells, sym) {
 			continue
 		}
-		mult := StandardMultiplier(sym)
+		mult := rules.Multiplier(sym)
 		if !found || mult.Cmp(bestMult) > 0 {
 			bestSym = sym
 			bestMult = mult

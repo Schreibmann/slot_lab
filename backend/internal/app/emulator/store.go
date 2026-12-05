@@ -2,6 +2,7 @@ package emulator
 
 import (
 	domem "slotlab/internal/domain/emulator"
+	"slotlab/internal/mathcore"
 )
 
 // SessionRepository persists game sessions so spins survive process restart.
@@ -16,4 +17,5 @@ type SessionBundle struct {
 	Session domem.Session
 	Ledger  []domem.LedgerEntry
 	Rounds  []domem.RoundView
+	Rules   mathcore.RuleBook
 }
