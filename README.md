@@ -61,6 +61,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 | [docs/specs/15_ARCHITECTURE_DECISION_LOG.md](docs/specs/15_ARCHITECTURE_DECISION_LOG.md) | Журнал ADR |
 | [docs/superpowers/specs/2026-12-04-slot-lab-system-design.md](docs/superpowers/specs/2026-12-04-slot-lab-system-design.md) | System design v1 |
 | [docs/superpowers/plans/2026-12-05-mathcore-phase1.md](docs/superpowers/plans/2026-12-05-mathcore-phase1.md) | План Phase 1 (mathcore) |
+| [docs/superpowers/plans/2026-12-05-phase2-model-lifecycle.md](docs/superpowers/plans/2026-12-05-phase2-model-lifecycle.md) | План Phase 2 (lifecycle 2A/2B) |
 | [docs/specs/models/](docs/specs/models/) | Математические fixtures 3×5 / 3×3 |
 
 Спецификации в `docs/specs/` — на английском. Рекомендуемый порядок чтения — в [ARCHITECTURE_CONCEPT.md](docs/specs/ARCHITECTURE_CONCEPT.md) и прежнем оглавлении комплекта (файлы `03`–`15`, `models/`).
@@ -83,7 +84,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 |---|---|---|
 | 0 | Спецификации и mathematical baseline | Done |
 | 1 | Mathematical Core foundation | Done |
-| 2 | Persistence + Model Builder lifecycle | Todo |
+| 2 | Persistence + Model Builder lifecycle | In progress (2A domain/memory; PG deferred) |
 | 3 | Math Lab analytical workflow | Todo |
 | 4 | Simulation jobs + Monte Carlo | Todo |
 | 5 | Slot Emulator | Todo |
@@ -112,13 +113,15 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 
 ### Phase 2 — Persistence and Model Builder lifecycle
 
-- [ ] PostgreSQL + миграции (goose) + pgx/sqlc
-- [ ] Model identity, drafts, optimistic revisions
-- [ ] Canonical snapshots и content hashes
-- [ ] Validation reports
-- [ ] Model Version + publication / withdrawal
-- [ ] Template / clone workflows
-- [ ] Application use cases + HTTP API для authoring
+- [ ] PostgreSQL + миграции (goose) + pgx/sqlc *(Phase 2B — после разрешения install зависимостей)*
+- [x] Model identity, drafts, optimistic revisions *(in-memory ports)*
+- [x] Canonical snapshots и content hashes
+- [x] Validation reports (через `mathcore.ModelDefinition.Validate`)
+- [x] Model Version + publication / withdrawal
+- [x] Clone draft (+ provenance)
+- [x] Application use cases (`internal/app/authoring`) — без HTTP
+- [ ] HTTP API для authoring
+- [ ] Built-in templates
 
 ### Phase 3 — Math Lab analytical workflow
 

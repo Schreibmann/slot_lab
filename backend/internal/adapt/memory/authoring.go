@@ -1,0 +1,175 @@
+package memory
+
+import (
+	"sync"
+
+	"slotlab/internal/domain/authoring"
+	"slotlab/internal/ports"
+)
+
+type AuthoringStore struct {
+	mu           sync.Mutex
+	models       map[authoring.ModelID]authoring.MathModel
+	drafts       map[authoring.DraftID]authoring.Draft
+	snapshots    map[authoring.SnapshotID]authoring.Snapshot
+	validations  map[authoring.ValidationID]authoring.ValidationReport
+	versions     map[authoring.VersionID]authoring.ModelVersion
+	publications map[authoring.PublicationID]authoring.Publication
+}
+
+func NewAuthoringStore() *AuthoringStore {
+	return &AuthoringStore{
+		models:       make(map[authoring.ModelID]authoring.MathModel),
+		drafts:       make(map[authoring.DraftID]authoring.Draft),
+		snapshots:    make(map[authoring.SnapshotID]authoring.Snapshot),
+		validations:  make(map[authoring.ValidationID]authoring.ValidationReport),
+		versions:     make(map[authoring.VersionID]authoring.ModelVersion),
+		publications: make(map[authoring.PublicationID]authoring.Publication),
+	}
+}
+
+var _ ports.AuthoringStore = (*AuthoringStore)(nil)
+
+func (s *AuthoringStore) CreateModel(m authoring.MathModel) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.models[m.ID]; ok {
+		return authoring.ErrInvariant
+	}
+	s.models[m.ID] = m
+	return nil
+}
+
+func (s *AuthoringStore) GetModel(id authoring.ModelID) (authoring.MathModel, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m, ok := s.models[id]
+	if !ok {
+		return authoring.MathModel{}, authoring.ErrNotFound
+	}
+	return m, nil
+}
+
+func (s *AuthoringStore) CreateDraft(d authoring.Draft) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.drafts[d.ID]; ok {
+		return authoring.ErrInvariant
+	}
+	s.drafts[d.ID] = d
+	return nil
+}
+
+func (s *AuthoringStore) GetDraft(id authoring.DraftID) (authoring.Draft, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	d, ok := s.drafts[id]
+	if !ok {
+		return authoring.Draft{}, authoring.ErrNotFound
+	}
+	return d, nil
+}
+
+func (s *AuthoringStore) UpdateDraft(d authoring.Draft, expectedRevision int64) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cur, ok := s.drafts[d.ID]
+	if !ok {
+		return authoring.ErrNotFound
+	}
+	if cur.Revision != expectedRevision {
+		return authoring.ErrRevisionConflict
+	}
+	s.drafts[d.ID] = d
+	return nil
+}
+
+func (s *AuthoringStore) CreateSnapshot(snap authoring.Snapshot) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.snapshots[snap.ID]; ok {
+		return authoring.ErrInvariant
+	}
+	s.snapshots[snap.ID] = snap
+	return nil
+}
+
+func (s *AuthoringStore) GetSnapshot(id authoring.SnapshotID) (authoring.Snapshot, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	snap, ok := s.snapshots[id]
+	if !ok {
+		return authoring.Snapshot{}, authoring.ErrNotFound
+	}
+	return snap, nil
+}
+
+func (s *AuthoringStore) CreateValidation(v authoring.ValidationReport) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.validations[v.ID]; ok {
+		return authoring.ErrInvariant
+	}
+	s.validations[v.ID] = v
+	return nil
+}
+
+func (s *AuthoringStore) GetValidation(id authoring.ValidationID) (authoring.ValidationReport, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	v, ok := s.validations[id]
+	if !ok {
+		return authoring.ValidationReport{}, authoring.ErrNotFound
+	}
+	return v, nil
+}
+
+func (s *AuthoringStore) CreateVersion(v authoring.ModelVersion) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.versions[v.ID]; ok {
+		return authoring.ErrInvariant
+	}
+	s.versions[v.ID] = v
+	return nil
+}
+
+func (s *AuthoringStore) GetVersion(id authoring.VersionID) (authoring.ModelVersion, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	v, ok := s.versions[id]
+	if !ok {
+		return authoring.ModelVersion{}, authoring.ErrNotFound
+	}
+	return v, nil
+}
+
+func (s *AuthoringStore) CreatePublication(p authoring.Publication) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.publications[p.ID]; ok {
+		return authoring.ErrInvariant
+	}
+	s.publications[p.ID] = p
+	return nil
+}
+
+func (s *AuthoringStore) GetPublication(id authoring.PublicationID) (authoring.Publication, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, ok := s.publications[id]
+	if !ok {
+		return authoring.Publication{}, authoring.ErrNotFound
+	}
+	return p, nil
+}
+
+func (s *AuthoringStore) UpdatePublication(p authoring.Publication) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.publications[p.ID]; !ok {
+		return authoring.ErrNotFound
+	}
+	s.publications[p.ID] = p
+	return nil
+}
