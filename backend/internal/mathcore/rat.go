@@ -54,6 +54,14 @@ func (a Rat) FloatString(prec int) string {
 	return a.r.FloatString(prec)
 }
 
+// Display formats a presentation decimal for UI/API. Exact value remains in String()/RatCopy.
+func (a Rat) Display(prec int) string {
+	if prec < 0 {
+		prec = 0
+	}
+	return a.r.FloatString(prec)
+}
+
 func (a Rat) RatCopy() *big.Rat {
 	return new(big.Rat).Set(a.r)
 }

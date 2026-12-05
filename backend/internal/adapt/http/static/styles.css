@@ -93,7 +93,11 @@ button:disabled {
 }
 
 .hud span { display: block; color: var(--muted); font-size: 0.8rem; }
-.hud strong, .hud code { font-size: 1.05rem; }
+.hud strong, .hud code {
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
 
 .reels {
   display: grid;
