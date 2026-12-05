@@ -28,4 +28,15 @@ Write-Host "== gate: go build ./cmd/slotlab =="
 go build -o slotlab.exe ./cmd/slotlab
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+if (Get-Command npm -ErrorAction SilentlyContinue) {
+  Write-Host "== gate: frontend build =="
+  Push-Location (Join-Path $PSScriptRoot "..\frontend")
+  npm run build
+  $code = $LASTEXITCODE
+  Pop-Location
+  if ($code -ne 0) { exit $code }
+} else {
+  Write-Host "== gate: frontend build SKIPPED (npm missing) =="
+}
+
 Write-Host "release gates: PASS"

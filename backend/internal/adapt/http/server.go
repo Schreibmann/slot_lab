@@ -56,6 +56,7 @@ func NewServerWithConfig(emu *emulator.Service, auth *appauth.Service, jobs *sim
 	r.Use(s.withExpensiveRateLimit)
 
 	r.Get("/api/health", s.health)
+	mountBuilder(r)
 	r.Get("/api/v1/catalog", s.listCatalog)
 	r.Get("/api/v1/preview-snapshots", s.listPreviews)
 	r.Post("/api/v1/sessions", s.createSession)

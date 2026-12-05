@@ -48,15 +48,16 @@ type sessionState struct {
 }
 
 type Service struct {
-	mu        sync.Mutex
-	catalog   []CatalogEntry
-	byVer     map[authoring.VersionID]CatalogEntry
-	previews  []PreviewEntry
-	bySnap    map[authoring.SnapshotID]PreviewEntry
-	sessions  map[emulator.SessionID]*sessionState
-	initial   mathcore.Rat
-	now       func() time.Time
-	newID     func() string
+	mu       sync.Mutex
+	catalog  []CatalogEntry
+	byVer    map[authoring.VersionID]CatalogEntry
+	previews []PreviewEntry
+	bySnap   map[authoring.SnapshotID]PreviewEntry
+	sessions map[emulator.SessionID]*sessionState
+	initial  mathcore.Rat
+	now      func() time.Time
+	newID    func() string
+	repo     SessionRepository
 }
 
 func NewService(initialGrant mathcore.Rat, catalog []CatalogEntry) *Service {
@@ -64,6 +65,15 @@ func NewService(initialGrant mathcore.Rat, catalog []CatalogEntry) *Service {
 }
 
 func NewServiceWithPreviews(initialGrant mathcore.Rat, catalog []CatalogEntry, previews []PreviewEntry) *Service {
+	return NewServiceWithRepository(initialGrant, catalog, previews, nil)
+}
+
+func NewServiceWithRepository(
+	initialGrant mathcore.Rat,
+	catalog []CatalogEntry,
+	previews []PreviewEntry,
+	repo SessionRepository,
+) *Service {
 	s := &Service{
 		catalog:  append([]CatalogEntry(nil), catalog...),
 		byVer:    make(map[authoring.VersionID]CatalogEntry),
@@ -73,6 +83,7 @@ func NewServiceWithPreviews(initialGrant mathcore.Rat, catalog []CatalogEntry, p
 		initial:  initialGrant,
 		now:      time.Now,
 		newID:    newRandomID,
+		repo:     repo,
 	}
 	for _, e := range catalog {
 		s.byVer[e.VersionID] = e
@@ -81,6 +92,51 @@ func NewServiceWithPreviews(initialGrant mathcore.Rat, catalog []CatalogEntry, p
 		s.bySnap[e.SnapshotID] = e
 	}
 	return s
+}
+
+func (s *Service) persistLocked(st *sessionState) {
+	if s.repo == nil || st == nil {
+		return
+	}
+	_ = s.repo.SaveSessionBundle(SessionBundle{
+		Session: st.session,
+		Ledger:  append([]emulator.LedgerEntry(nil), st.ledger...),
+		Rounds:  append([]emulator.RoundView(nil), st.rounds...),
+	})
+}
+
+// ResumeFromRepository loads durable sessions into memory.
+func (s *Service) ResumeFromRepository() (int, error) {
+	if s.repo == nil {
+		return 0, nil
+	}
+	ids, err := s.repo.ListSessionIDs()
+	if err != nil {
+		return 0, err
+	}
+	loaded := 0
+	for _, id := range ids {
+		bundle, err := s.repo.LoadSessionBundle(id)
+		if err != nil {
+			return loaded, err
+		}
+		idem := make(map[string]emulator.RoundView, len(bundle.Rounds))
+		for _, r := range bundle.Rounds {
+			if r.Idempotency != "" {
+				idem[r.Idempotency] = r
+			}
+		}
+		s.mu.Lock()
+		s.sessions[id] = &sessionState{
+			session: bundle.Session,
+			ledger:  append([]emulator.LedgerEntry(nil), bundle.Ledger...),
+			rounds:  append([]emulator.RoundView(nil), bundle.Rounds...),
+			idem:    idem,
+		}
+		s.mu.Unlock()
+		loaded++
+	}
+	return loaded, nil
 }
 
 func newRandomID() string {
@@ -214,6 +270,7 @@ func (s *Service) openSession(in sessionOpenInput) (emulator.Session, []emulator
 		idem:    make(map[string]emulator.RoundView),
 	}
 	s.sessions[sess.ID] = st
+	s.persistLocked(st)
 	return sess, append([]emulator.LedgerEntry(nil), st.ledger...), nil
 }
 
@@ -368,6 +425,7 @@ func (s *Service) Spin(id emulator.SessionID, idempotencyKey string) (emulator.S
 	st.idem[idempotencyKey] = view
 	st.session = sess
 	s.sessions[sess.ID] = st
+	s.persistLocked(st)
 	return sess, view, nil
 }
 

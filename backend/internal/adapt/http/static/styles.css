@@ -40,6 +40,12 @@ main {
 h1 { margin: 0 0 0.4rem; font-size: 2rem; }
 .lead { color: var(--muted); margin: 0 0 1.5rem; }
 
+.nav-links {
+  margin: 0 0 1rem;
+  font-size: 0.9rem;
+}
+.nav-links a { color: var(--accent); }
+
 .gate-token {
   display: flex;
   flex-direction: column;

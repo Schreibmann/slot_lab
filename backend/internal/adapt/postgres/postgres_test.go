@@ -10,6 +10,7 @@ import (
 	"slotlab/internal/adapt/postgres"
 	appauth "slotlab/internal/app/authoring"
 	"slotlab/internal/app/catalog"
+	"slotlab/internal/app/emulator"
 	"slotlab/internal/app/simulation"
 	"slotlab/internal/domain/authoring"
 	"slotlab/internal/mathcore"
@@ -135,5 +136,35 @@ func TestPostgresAuthoringAndJobs(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("job missing from store: %+v", loaded)
+	}
+
+	emuStore := postgres.NewEmulatorStore(pool)
+	emu := emulator.NewServiceWithRepository(mathcore.MustRat(1000, 1), []emulator.CatalogEntry{entry}, nil, emuStore)
+	sess, _, err := emu.CreateSession(entry.VersionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, err = emu.Spin(sess.ID, "idem-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	emu2 := emulator.NewServiceWithRepository(mathcore.MustRat(1000, 1), []emulator.CatalogEntry{entry}, nil, emuStore)
+	n, err := emu2.ResumeFromRepository()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n < 1 {
+		t.Fatalf("resumed sessions=%d", n)
+	}
+	gotSess, err := emu2.GetSession(sess.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if gotSess.RoundCount != 1 {
+		t.Fatalf("round_count=%d", gotSess.RoundCount)
+	}
+	rounds, err := emu2.ListRounds(sess.ID)
+	if err != nil || len(rounds) != 1 {
+		t.Fatalf("rounds=%v err=%v", rounds, err)
 	}
 }

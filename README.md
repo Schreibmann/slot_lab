@@ -19,7 +19,7 @@
 | Слой | Технология |
 |---|---|
 | Backend / ядро | Go (модульный монолит) |
-| Frontend | Static Math Lab + Emulator UI (React Builder — позже) |
+| Frontend | Static Emulator + React Model Builder (`/builder/`) |
 | БД | PostgreSQL (pgx runtime; fallback memory+file) |
 | Деплой v1 | Один узел, workers в том же процессе |
 | Доступ v1 | Private lab (localhost / gate token) |
@@ -55,7 +55,9 @@ go run ./cmd/slotlab -addr 127.0.0.1:8080 -data-dir data -database-url "postgres
 
 Без `-database-url` / `DATABASE_URL` — in-memory authoring + file job store в `-data-dir`.
 
-Откройте http://127.0.0.1:8080 — вкладки Emulator / Math Lab, каталог reference-моделей, новая сессия (10 000 VC), Spin.
+Откройте http://127.0.0.1:8080 (эмулятор) и http://127.0.0.1:8080/builder/ (React Model Builder).
+
+Пересборка Builder: `cd frontend && npm run build` (артефакт `frontend/dist` раздаётся Go-сервером).
 
 Опционально private lab: `-gate-token SECRET` (или `SLOT_LAB_GATE_TOKEN`) — тогда UI поле Lab token / заголовок `X-Lab-Token`.
 
@@ -122,7 +124,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 | 3 | Math Lab analytical workflow | Done (exact 3×3/3×5 + volatility + reports) |
 | 4 | Simulation jobs + Monte Carlo | Done (file or PG durable jobs + worker pool) |
 | 5 | Slot Emulator | Done (MVP HTTP + browser UI) |
-| 6 | Product integration + hardening | In progress (gate/rate/release; React later) |
+| 6 | Product integration + hardening | In progress (React Builder MVP; certify later) |
 | 7 | Advanced mathematical features | Backlog (вне v1) |
 
 ### Phase 0 — Specification and mathematical baseline
@@ -192,7 +194,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 
 ### Phase 6 — Product integration and hardening
 
-- [ ] React Model Builder
+- [x] React Model Builder MVP (`frontend/`, served at `/builder/`)
 - [x] Math Lab panels / сравнение отчётов (static UI + compare API)
 - [x] Emulator UI (static)
 - [x] Export/import декларативных definitions (`GET …/export`, `POST /imports`)
@@ -200,7 +202,8 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 - [x] Optional lab gate token + rate limits on expensive POST
 - [x] Release gates script (`scripts/release-gates.ps1`) + file-job restore drill
 - [x] Durable PG jobs + migrate restore path (`DATABASE_URL`, docker compose)
-- [ ] Full release certification suite
+- [x] Durable emulator sessions in PostgreSQL (resume after restart)
+- [ ] Full release certification suite / richer Builder form sections
 
 ### Phase 7 — Advanced mathematical features (backlog)
 

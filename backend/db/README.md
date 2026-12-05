@@ -14,6 +14,7 @@ SQL under `migrations/` defines the Phase 2B persistence shape for Math Lab, sim
 | `0001_init.sql` | Authoring + analysis reports + simulation_jobs |
 | `0002_emulator.sql` | Game sessions, VC ledger, rounds, idempotency |
 | `0003_simulation_job_accumulators.sql` | Exact accumulators for job resume |
+| `0005_emulator_runtime.sql` | Session strips/lines + exact balance fields |
 
 Local compose: `docker compose up -d` then  
 `postgres://slotlab:slotlab@127.0.0.1:5433/slotlab?sslmode=disable`
