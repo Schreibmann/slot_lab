@@ -19,19 +19,33 @@ type ExactBaseMetrics struct {
 	RawRTP          Rat // Q + S + F*(2Q + S) before scale
 }
 
-// ExactAnalyze3x5 enumerates all 100^3 stop triplets for the reference strips.
-// mode must be EvalPaylines or EvalAllWays.
+// ExactAnalyze3x5 enumerates all 100^3 stop triplets for the reference strips on 3×5 geometry.
 func ExactAnalyze3x5(mode EvalMode) (ExactBaseMetrics, error) {
 	strips, err := BuildReferenceStrips()
 	if err != nil {
 		return ExactBaseMetrics{}, err
 	}
-	geo := Geo3x5()
-	var lines [][3]int
+	return ExactAnalyze(strips, Geo3x5(), mode, Paylines3x5())
+}
+
+// ExactAnalyze3x3 enumerates all 100^3 stop triplets for the reference strips on 3×3 geometry.
+func ExactAnalyze3x3(mode EvalMode) (ExactBaseMetrics, error) {
+	strips, err := BuildReferenceStrips()
+	if err != nil {
+		return ExactBaseMetrics{}, err
+	}
+	return ExactAnalyze(strips, Geo3x3(), mode, Paylines3x3())
+}
+
+// ExactAnalyze enumerates all 100^3 stop triplets for the given strips/geometry/mode.
+// mode must be EvalPaylines or EvalAllWays. For PAYLINES, lines must be non-empty.
+func ExactAnalyze(strips [3][]Symbol, geo Geometry, mode EvalMode, lines [][3]int) (ExactBaseMetrics, error) {
 	var pathCount int64
 	switch mode {
 	case EvalPaylines:
-		lines = Paylines3x5()
+		if len(lines) == 0 {
+			return ExactBaseMetrics{}, ErrInvariant
+		}
 		pathCount = int64(len(lines))
 	case EvalAllWays:
 		pathCount = int64(len(EnumerateWays(geo.VisibleRows)))
@@ -44,8 +58,8 @@ func ExactAnalyze3x5(mode EvalMode) (ExactBaseMetrics, error) {
 	scale := MustRat(1, 1)
 
 	var (
-		hist            [6]int64
-		standardAwardSum Rat = Zero() // sum of path awards with path stake 1
+		hist             [6]int64
+		standardAwardSum Rat = Zero()
 		scatterMultSum   int64
 		freeSpinSum      int64
 		standardHits     int64
@@ -78,9 +92,6 @@ func ExactAnalyze3x5(mode EvalMode) (ExactBaseMetrics, error) {
 					_, stdTotal, errEval = EvaluatePaylines(grid, lines, unit, scale)
 				case EvalAllWays:
 					_, stdTotal, errEval = EvaluateAllWays(grid, MustRat(pathCount, 1), scale)
-					// EvaluateAllWays uses totalStake/ways as betPerWay.
-					// With totalStake=pathCount and scale=1, each way stake is 1,
-					// so stdTotal equals sum of per-way awards with unit stake.
 				}
 				if errEval != nil {
 					return ExactBaseMetrics{}, errEval
@@ -102,7 +113,6 @@ func ExactAnalyze3x5(mode EvalMode) (ExactBaseMetrics, error) {
 		}
 	}
 
-	// Q = mean award per path = totalPathAwards / (stopSpace * pathCount)
 	qNumSpace := MustRat(stopSpace*pathCount, 1)
 	q, err := standardAwardSum.Quo(qNumSpace)
 	if err != nil {

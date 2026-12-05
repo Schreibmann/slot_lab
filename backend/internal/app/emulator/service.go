@@ -222,9 +222,15 @@ func defaultStake(def mathcore.ModelDefinition) mathcore.Rat {
 	case mathcore.EvalPaylines:
 		return mathcore.MustRat(int64(len(def.Lines)), 1)
 	case mathcore.EvalAllWays:
-		return mathcore.MustRat(25, 1)
+		rows := int64(def.Geometry.VisibleRows)
+		// Reference profiles use total stake = visible_rows² (25 for 3×5, 9 for 3×3).
+		return mathcore.MustRat(rows*rows, 1)
 	default:
-		return mathcore.MustRat(25, 1)
+		rows := int64(def.Geometry.VisibleRows)
+		if rows <= 0 {
+			rows = 5
+		}
+		return mathcore.MustRat(rows*rows, 1)
 	}
 }
 

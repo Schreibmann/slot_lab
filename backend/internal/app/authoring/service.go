@@ -35,6 +35,18 @@ func newRandomID() string {
 }
 
 func (s *Service) CreateModel(name string) (authoring.MathModel, authoring.Draft, error) {
+	return s.createModelWithDefinition(name, []byte(`{}`), "")
+}
+
+// CreateModelFromTemplate creates a model whose initial draft copies an immutable template definition.
+func (s *Service) CreateModelFromTemplate(name string, templateID string, definition []byte) (authoring.MathModel, authoring.Draft, error) {
+	if templateID == "" || len(definition) == 0 || !json.Valid(definition) {
+		return authoring.MathModel{}, authoring.Draft{}, authoring.ErrInvariant
+	}
+	return s.createModelWithDefinition(name, definition, "template:"+templateID)
+}
+
+func (s *Service) createModelWithDefinition(name string, definition []byte, sourceRef string) (authoring.MathModel, authoring.Draft, error) {
 	if name == "" {
 		return authoring.MathModel{}, authoring.Draft{}, authoring.ErrInvariant
 	}
@@ -49,7 +61,8 @@ func (s *Service) CreateModel(name string) (authoring.MathModel, authoring.Draft
 		ModelID:    model.ID,
 		Name:       name + " draft",
 		Revision:   1,
-		Definition: []byte(`{}`),
+		Definition: append([]byte(nil), definition...),
+		SourceRef:  sourceRef,
 		UpdatedAt:  now,
 	}
 	if err := s.store.CreateModel(model); err != nil {
