@@ -21,15 +21,18 @@ type Server struct {
 	emu  *emulator.Service
 	auth *appauth.Service
 	jobs *simulation.JobService
+	obs  *obsState
 }
 
 func NewServer(emu *emulator.Service, auth *appauth.Service, jobs *simulation.JobService) http.Handler {
-	s := &Server{emu: emu, auth: auth, jobs: jobs}
+	s := &Server{emu: emu, auth: auth, jobs: jobs, obs: newObs()}
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
 	r.Use(chimw.RealIP)
 	r.Use(chimw.Logger)
 	r.Use(chimw.Recoverer)
+	r.Use(securityHeaders)
+	r.Use(s.withObs)
 
 	r.Get("/api/health", s.health)
 	r.Get("/api/v1/catalog", s.listCatalog)
@@ -72,10 +75,6 @@ func serveStaticFile(w http.ResponseWriter, _ *http.Request, fsys fs.FS, name st
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	}
 	_, _ = w.Write(data)
-}
-
-func (s *Server) health(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
 func (s *Server) listCatalog(w http.ResponseWriter, _ *http.Request) {
