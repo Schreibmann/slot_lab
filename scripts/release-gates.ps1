@@ -16,6 +16,14 @@ Write-Host "== gate: go test http hardening =="
 go test ./internal/adapt/http -run "TestHealth|TestGateToken" -count=1
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+if ($env:DATABASE_URL) {
+  Write-Host "== gate: postgres integration =="
+  go test ./internal/adapt/postgres -count=1
+  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+} else {
+  Write-Host "== gate: postgres integration SKIPPED (set DATABASE_URL) =="
+}
+
 Write-Host "== gate: go build ./cmd/slotlab =="
 go build -o slotlab.exe ./cmd/slotlab
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

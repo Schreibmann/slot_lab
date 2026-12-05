@@ -20,7 +20,7 @@
 |---|---|
 | Backend / ядро | Go (модульный монолит) |
 | Frontend | Static Math Lab + Emulator UI (React Builder — позже) |
-| БД | PostgreSQL (DDL skeleton; runtime пока in-memory) |
+| БД | PostgreSQL (pgx runtime; fallback memory+file) |
 | Деплой v1 | Один узел, workers в том же процессе |
 | Доступ v1 | Private lab (localhost / gate token) |
 
@@ -47,15 +47,17 @@ slot_lab/
 ### Эмулятор в браузере
 
 ```bash
+# optional Postgres (host port 5433 to avoid local PG conflicts)
+docker compose up -d
 cd backend
-go run ./cmd/slotlab -addr 127.0.0.1:8080 -data-dir data
+go run ./cmd/slotlab -addr 127.0.0.1:8080 -data-dir data -database-url "postgres://slotlab:slotlab@127.0.0.1:5433/slotlab?sslmode=disable"
 ```
+
+Без `-database-url` / `DATABASE_URL` — in-memory authoring + file job store в `-data-dir`.
 
 Откройте http://127.0.0.1:8080 — вкладки Emulator / Math Lab, каталог reference-моделей, новая сессия (10 000 VC), Spin.
 
 Опционально private lab: `-gate-token SECRET` (или `SLOT_LAB_GATE_TOKEN`) — тогда UI поле Lab token / заголовок `X-Lab-Token`.
-
-Durable Monte Carlo jobs пишутся в `data/simulation-jobs/` и поднимаются после рестарта процесса.
 
 Проверка API из консоли:
 
@@ -116,11 +118,11 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 |---|---|---|
 | 0 | Спецификации и mathematical baseline | Done |
 | 1 | Mathematical Core foundation | Done |
-| 2 | Persistence + Model Builder lifecycle | In progress (2A done; PG DDL skeleton) |
+| 2 | Persistence + Model Builder lifecycle | Done (memory + PostgreSQL/pgx runtime) |
 | 3 | Math Lab analytical workflow | Done (exact 3×3/3×5 + volatility + reports) |
-| 4 | Simulation jobs + Monte Carlo | In progress (file-durable jobs; PG later) |
+| 4 | Simulation jobs + Monte Carlo | Done (file or PG durable jobs + worker pool) |
 | 5 | Slot Emulator | Done (MVP HTTP + browser UI) |
-| 6 | Product integration + hardening | In progress (gate token, rate limits, release gates) |
+| 6 | Product integration + hardening | In progress (gate/rate/release; React later) |
 | 7 | Advanced mathematical features | Backlog (вне v1) |
 
 ### Phase 0 — Specification and mathematical baseline
@@ -145,17 +147,17 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 
 ### Phase 2 — Persistence and Model Builder lifecycle
 
-- [x] PostgreSQL DDL skeleton (`backend/db/migrations/0001_init.sql`) — без goose/pgx до install
-- [x] Model identity, drafts, optimistic revisions *(in-memory ports)*
+- [x] PostgreSQL DDL + embedded migrator (`backend/db/migrations`, `adapt/postgres.Migrate`)
+- [x] Model identity, drafts, optimistic revisions *(memory + PostgreSQL)*
 - [x] Canonical snapshots и content hashes
 - [x] Validation reports (через `mathcore.ModelDefinition.Validate`)
 - [x] Model Version + publication / withdrawal
 - [x] Clone draft (+ provenance)
-- [x] Application use cases (`internal/app/authoring`) — без HTTP
+- [x] Application use cases (`internal/app/authoring`)
 - [x] HTTP API эмулятора (каталог / сессии / spin) — MVP
 - [x] HTTP API для authoring (models/drafts/snapshots/validate/versions/publish)
 - [x] Built-in templates (`GET /templates`, `POST /models/from-template`; 3×5 + 3×3)
-- [ ] PostgreSQL runtime adapter (goose/pgx/sqlc — после явного install)
+- [x] PostgreSQL runtime adapter (pgx pool + AuthoringStore; sqlc optional later)
 
 ### Phase 3 — Math Lab analytical workflow
 
@@ -170,7 +172,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 ### Phase 4 — Simulation jobs and Monte Carlo
 
 - [x] Philox4x32-10 deterministic RNG adapter (`PHILOX4X32_10_V1`, golden vectors)
-- [ ] Durable job lifecycle в PostgreSQL
+- [x] Durable job lifecycle в PostgreSQL (`adapt/postgres.JobStore` when `DATABASE_URL` set)
 - [x] File-backed durable jobs + resume from checkpoint (`-data-dir`, exact accumulators)
 - [x] In-memory async simulation jobs (`POST/GET/cancel /simulation-jobs`, progress polling)
 - [x] Bounded worker pool + leases / checkpoints (in-memory JobService)
@@ -197,7 +199,8 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 - [x] Observability basics (`/api/health` build/uptime/requests) + security headers
 - [x] Optional lab gate token + rate limits on expensive POST
 - [x] Release gates script (`scripts/release-gates.ps1`) + file-job restore drill
-- [ ] Durable PG jobs / restore drills against PostgreSQL
+- [x] Durable PG jobs + migrate restore path (`DATABASE_URL`, docker compose)
+- [ ] Full release certification suite
 
 ### Phase 7 — Advanced mathematical features (backlog)
 
