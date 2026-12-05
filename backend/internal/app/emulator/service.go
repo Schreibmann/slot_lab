@@ -91,10 +91,12 @@ func (s *Service) CreateSession(versionID authoring.VersionID) (emulator.Session
 		Mode:           def.Mode,
 		Lines:          append([][3]int(nil), def.Lines...),
 		Strips:         def.Strips,
-		PayoutScale:    def.PayoutScale,
-		RoundCount:     0,
-		CreatedAt:      now,
-		UpdatedAt:      now,
+		PayoutScale:       def.PayoutScale,
+		RoundCount:        0,
+		BiggestWin:        mathcore.Zero(),
+		BiggestWinRoundID: "",
+		CreatedAt:         now,
+		UpdatedAt:         now,
 	}
 	grant := emulator.LedgerEntry{
 		ID:        emulator.LedgerEntryID(s.newID()),
@@ -228,6 +230,10 @@ func (s *Service) Spin(id emulator.SessionID, idempotencyKey string) (emulator.S
 	roundID := emulator.RoundID(s.newID())
 	sess.Balance = sess.Balance.Add(sess.StakePerSpin.Mul(mathcore.MustRat(-1, 1))).Add(round.TotalPayout)
 	sess.RoundCount++
+	if sess.BiggestWinRoundID == "" || round.TotalPayout.Cmp(sess.BiggestWin) > 0 {
+		sess.BiggestWin = round.TotalPayout
+		sess.BiggestWinRoundID = roundID
+	}
 	sess.UpdatedAt = now
 
 	st.ledger = append(st.ledger,
@@ -301,14 +307,16 @@ func toSpinView(sp mathcore.SpinResult, roundIndex int64) emulator.SpinView {
 
 func (s *Service) SessionDTO(sess emulator.Session) map[string]string {
 	return map[string]string{
-		"id":              string(sess.ID),
-		"version_id":      string(sess.ModelVersionID),
-		"status":          string(sess.Status),
-		"balance":         sess.Balance.Display(4),
-		"stake_per_spin":  sess.StakePerSpin.Display(4),
-		"mode":            string(sess.Mode),
-		"geometry":        fmt.Sprintf("%dx%d", sess.Geometry.ReelCount, sess.Geometry.VisibleRows),
-		"round_count":     fmt.Sprintf("%d", sess.RoundCount),
-		"definition_hash": sess.DefinitionHash,
+		"id":                   string(sess.ID),
+		"version_id":           string(sess.ModelVersionID),
+		"status":               string(sess.Status),
+		"balance":              sess.Balance.Display(4),
+		"stake_per_spin":       sess.StakePerSpin.Display(4),
+		"mode":                 string(sess.Mode),
+		"geometry":             fmt.Sprintf("%dx%d", sess.Geometry.ReelCount, sess.Geometry.VisibleRows),
+		"round_count":          fmt.Sprintf("%d", sess.RoundCount),
+		"biggest_win":          sess.BiggestWin.Display(4),
+		"biggest_win_round_id": string(sess.BiggestWinRoundID),
+		"definition_hash":      sess.DefinitionHash,
 	}
 }

@@ -1,6 +1,7 @@
 package emulator_test
 
 import (
+	"fmt"
 	"testing"
 
 	"slotlab/internal/app/catalog"
@@ -61,6 +62,64 @@ func TestSpinUpdatesBalanceAndLedger(t *testing.T) {
 	}
 	if len(rounds) != 1 || rounds[0].ID != round.ID {
 		t.Fatalf("rounds=%+v", rounds)
+	}
+	if sess2.BiggestWin.Cmp(mathcore.Zero()) < 0 {
+		t.Fatalf("biggest_win negative: %s", sess2.BiggestWin)
+	}
+	dto := svc.SessionDTO(sess2)
+	if dto["biggest_win"] == "" {
+		t.Fatal("biggest_win missing from DTO")
+	}
+}
+
+func TestBiggestWinTracksMaxPayout(t *testing.T) {
+	cat, err := catalog.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := emulator.NewService(mathcore.MustRat(10000, 1), cat)
+	sess, _, err := svc.CreateSession(cat[0].VersionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sess.BiggestWin.Cmp(mathcore.Zero()) != 0 || sess.BiggestWinRoundID != "" {
+		t.Fatalf("initial biggest win should be zero: %+v", sess)
+	}
+
+	prev := mathcore.Zero()
+	var round domem.RoundView
+	for i := 0; i < 12; i++ {
+		sess, round, err = svc.Spin(sess.ID, fmt.Sprintf("bw-%d", i))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if sess.BiggestWin.Cmp(prev) < 0 {
+			t.Fatalf("biggest win shrank: %s < %s", sess.BiggestWin, prev)
+		}
+		prev = sess.BiggestWin
+		if sess.BiggestWinRoundID == "" {
+			t.Fatal("biggest_win_round_id empty after spin")
+		}
+		if round.ID == sess.BiggestWinRoundID && sess.BiggestWin.Display(4) != round.TotalPayout {
+			t.Fatalf("biggest win mismatch: sess=%s round=%s", sess.BiggestWin.Display(4), round.TotalPayout)
+		}
+	}
+
+	rounds, err := svc.ListRounds(sess.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, r := range rounds {
+		if r.ID == sess.BiggestWinRoundID {
+			found = true
+			if r.TotalPayout != sess.BiggestWin.Display(4) {
+				t.Fatalf("stored biggest round payout %s != %s", r.TotalPayout, sess.BiggestWin.Display(4))
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("biggest_win_round_id %s not in history", sess.BiggestWinRoundID)
 	}
 }
 
