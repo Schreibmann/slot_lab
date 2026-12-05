@@ -3,6 +3,7 @@
 
 # Go
 backend/bin/
+backend/data/
 backend/slotlab
 backend/slotlab.exe
 *.exe

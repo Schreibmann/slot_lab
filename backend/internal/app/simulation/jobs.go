@@ -27,39 +27,44 @@ const (
 )
 
 type Job struct {
-	ID              string
-	VersionID       string
-	Seed            uint64
-	StartIndex      uint64
-	TrialCount      int64
-	CompletedTrials int64
-	CheckpointEvery int64
-	LastCheckpoint  int64
-	WorkerID        string
-	LeaseUntil      time.Time
-	Status          JobStatus
-	Error           string
-	AlgorithmID     string
-	MeanReturnX     string
-	HitRate         string
-	HitCount        int64
-	TotalStakeSum   string
-	TotalPaySum     string
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	ID              string    `json:"id"`
+	VersionID       string    `json:"version_id"`
+	Seed            uint64    `json:"seed"`
+	StartIndex      uint64    `json:"start_index"`
+	TrialCount      int64     `json:"trial_count"`
+	CompletedTrials int64     `json:"completed_trials"`
+	CheckpointEvery int64     `json:"checkpoint_every"`
+	LastCheckpoint  int64     `json:"last_checkpoint"`
+	WorkerID        string    `json:"worker_id,omitempty"`
+	LeaseUntil      time.Time `json:"lease_until,omitempty"`
+	Status          JobStatus `json:"status"`
+	Error           string    `json:"error,omitempty"`
+	AlgorithmID     string    `json:"algorithm_id"`
+	MeanReturnX     string    `json:"mean_return_x,omitempty"`
+	HitRate         string    `json:"hit_rate,omitempty"`
+	HitCount        int64     `json:"hit_count"`
+	TotalStakeSum   string    `json:"total_stake_sum,omitempty"`
+	TotalPaySum     string    `json:"total_pay_sum,omitempty"`
+	// Exact accumulators for durable resume (Rat.String form).
+	AccumSumX  string    `json:"accum_sum_x,omitempty"`
+	AccumStake string    `json:"accum_stake,omitempty"`
+	AccumPay   string    `json:"accum_pay,omitempty"`
+	CreatedAt  time.Time `json:"created_at"`
+	UpdatedAt  time.Time `json:"updated_at"`
 }
 
 type JobService struct {
-	mu          sync.Mutex
-	jobs        map[string]*jobState
-	chunk       int64
-	checkpoint  int64
-	workers     int
-	workerSem   chan struct{}
-	now         func() time.Time
-	newID       func() string
-	resolve     func(versionID string) (mathcore.ModelDefinition, error)
-	leaseTTL    time.Duration
+	mu         sync.Mutex
+	jobs       map[string]*jobState
+	chunk      int64
+	checkpoint int64
+	workers    int
+	workerSem  chan struct{}
+	now        func() time.Time
+	newID      func() string
+	resolve    func(versionID string) (mathcore.ModelDefinition, error)
+	leaseTTL   time.Duration
+	store      JobStore
 }
 
 type jobState struct {
@@ -73,8 +78,19 @@ func NewJobService(resolve func(versionID string) (mathcore.ModelDefinition, err
 }
 
 func NewJobServiceWithWorkers(resolve func(versionID string) (mathcore.ModelDefinition, error), workers int) *JobService {
+	return NewJobServiceWithStore(resolve, workers, NewMemoryJobStore())
+}
+
+func NewJobServiceWithStore(
+	resolve func(versionID string) (mathcore.ModelDefinition, error),
+	workers int,
+	store JobStore,
+) *JobService {
 	if workers < 1 {
 		workers = 1
+	}
+	if store == nil {
+		store = NewMemoryJobStore()
 	}
 	return &JobService{
 		jobs:       make(map[string]*jobState),
@@ -86,7 +102,62 @@ func NewJobServiceWithWorkers(resolve func(versionID string) (mathcore.ModelDefi
 		newID:      newJobID,
 		resolve:    resolve,
 		leaseTTL:   15 * time.Second,
+		store:      store,
 	}
+}
+
+func (s *JobService) persistLocked(job Job) {
+	if s.store == nil {
+		return
+	}
+	_ = s.store.Save(job)
+}
+
+// ResumeIncomplete reloads durable jobs and re-dispatches non-terminal ones.
+func (s *JobService) ResumeIncomplete() (int, error) {
+	if s.store == nil {
+		return 0, nil
+	}
+	items, err := s.store.LoadAll()
+	if err != nil {
+		return 0, err
+	}
+	resumed := 0
+	for _, job := range items {
+		if isTerminal(job.Status) {
+			s.mu.Lock()
+			s.jobs[job.ID] = &jobState{job: job, cancelCh: make(chan struct{})}
+			s.mu.Unlock()
+			continue
+		}
+		def, err := s.resolve(job.VersionID)
+		if err != nil {
+			job.Status = JobFailed
+			job.Error = err.Error()
+			job.UpdatedAt = s.now().UTC()
+			_ = s.store.Save(job)
+			s.mu.Lock()
+			s.jobs[job.ID] = &jobState{job: job, cancelCh: make(chan struct{})}
+			s.mu.Unlock()
+			continue
+		}
+		job.Status = JobPending
+		job.WorkerID = ""
+		job.LeaseUntil = time.Time{}
+		job.UpdatedAt = s.now().UTC()
+		st := &jobState{
+			job:      job,
+			cancelCh: make(chan struct{}),
+			def:      def,
+		}
+		s.mu.Lock()
+		s.jobs[job.ID] = st
+		s.mu.Unlock()
+		_ = s.store.Save(job)
+		go s.dispatch(job.ID)
+		resumed++
+	}
+	return resumed, nil
 }
 
 func newJobID() string {
@@ -135,6 +206,7 @@ func (s *JobService) Start(in StartJobInput) (Job, error) {
 	}
 	s.mu.Lock()
 	s.jobs[id] = st
+	s.persistLocked(st.job)
 	s.mu.Unlock()
 	go s.dispatch(id)
 	return st.job, nil
@@ -222,14 +294,18 @@ func (s *JobService) run(id string) {
 	seed := st.job.Seed
 	start := st.job.StartIndex
 	total := st.job.TrialCount
+	done := st.job.CompletedTrials
+	hits := st.job.HitCount
 	cancelCh := st.cancelCh
+	sumX, errSum := mathcore.ParseRat(st.job.AccumSumX)
+	totalStake, errStake := mathcore.ParseRat(st.job.AccumStake)
+	totalPay, errPay := mathcore.ParseRat(st.job.AccumPay)
+	s.persistLocked(st.job)
 	s.mu.Unlock()
-
-	sumX := mathcore.Zero()
-	totalStake := mathcore.Zero()
-	totalPay := mathcore.Zero()
-	hits := int64(0)
-	done := int64(0)
+	if errSum != nil || errStake != nil || errPay != nil {
+		s.finish(id, JobFailed, "corrupt durable accumulators", done, mathcore.Zero(), mathcore.Zero(), mathcore.Zero(), hits)
+		return
+	}
 
 	for done < total {
 		select {
@@ -287,6 +363,9 @@ func (s *JobService) progress(id, workerID string, done int64, sumX, stake, pay 
 	st.job.HitCount = hits
 	st.job.TotalStakeSum = stake.Display(4)
 	st.job.TotalPaySum = pay.Display(4)
+	st.job.AccumSumX = sumX.String()
+	st.job.AccumStake = stake.String()
+	st.job.AccumPay = pay.String()
 	st.job.WorkerID = workerID
 	st.job.LeaseUntil = s.now().UTC().Add(s.leaseTTL)
 	if s.checkpoint > 0 && done%s.checkpoint == 0 {
@@ -300,6 +379,17 @@ func (s *JobService) progress(id, workerID string, done int64, sumX, stake, pay 
 		st.job.HitRate = mathcore.MustRat(hits, done).Display(8)
 	}
 	st.job.UpdatedAt = s.now().UTC()
+	s.persistLocked(st.job)
+}
+
+// SetChunkSize overrides the trial chunk size (tests / tuning).
+func (s *JobService) SetChunkSize(n int64) {
+	if n < 1 {
+		n = 1
+	}
+	s.mu.Lock()
+	s.chunk = n
+	s.mu.Unlock()
 }
 
 func isTerminal(status JobStatus) bool {
@@ -322,8 +412,12 @@ func (s *JobService) finish(id string, status JobStatus, errMsg string, done int
 	st.job.HitCount = hits
 	st.job.TotalStakeSum = stake.Display(4)
 	st.job.TotalPaySum = pay.Display(4)
+	st.job.AccumSumX = sumX.String()
+	st.job.AccumStake = stake.String()
+	st.job.AccumPay = pay.String()
 	st.job.LastCheckpoint = done
 	st.job.LeaseUntil = time.Time{}
+	st.job.WorkerID = ""
 	if done > 0 {
 		mean, err := sumX.Quo(mathcore.MustRat(done, 1))
 		if err == nil {
@@ -332,4 +426,5 @@ func (s *JobService) finish(id string, status JobStatus, errMsg string, done int
 		st.job.HitRate = mathcore.MustRat(hits, done).Display(8)
 	}
 	st.job.UpdatedAt = s.now().UTC()
+	s.persistLocked(st.job)
 }
