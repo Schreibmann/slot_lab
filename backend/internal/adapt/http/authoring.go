@@ -33,6 +33,9 @@ func (s *Server) registerAuthoringRoutes(r chi.Router) {
 	r.Post("/api/v1/snapshots/{snapshotID}/validate", s.validateSnapshot)
 	r.Get("/api/v1/snapshots/{snapshotID}/validations", s.listValidations)
 	r.Post("/api/v1/snapshots/{snapshotID}/versions", s.createVersion)
+	r.Post("/api/v1/snapshots/{snapshotID}/analyze", s.analyzeSnapshot)
+	r.Get("/api/v1/snapshots/{snapshotID}/analysis", s.listAnalysisReports)
+	r.Get("/api/v1/analysis/{reportID}", s.getAnalysisReport)
 
 	r.Get("/api/v1/validations/{validationID}", s.getValidation)
 	r.Get("/api/v1/versions/{versionID}", s.getVersion)
@@ -575,4 +578,78 @@ func (s *Server) withdrawPublication(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, toPublicationDTO(pub))
+}
+
+type analysisReportDTO struct {
+	ID            string          `json:"id"`
+	SnapshotID    string          `json:"snapshot_id"`
+	ModelID       string          `json:"model_id"`
+	DraftID       string          `json:"draft_id"`
+	ContentHash   string          `json:"content_hash"`
+	EngineBuild   string          `json:"engine_build"`
+	Algorithm     string          `json:"algorithm"`
+	EvidenceClass string          `json:"evidence_class"`
+	Assumptions   []string        `json:"assumptions"`
+	Metrics       json.RawMessage `json:"metrics"`
+	CreatedAt     time.Time       `json:"created_at"`
+}
+
+func toAnalysisDTO(r authoring.AnalysisReport) analysisReportDTO {
+	metrics := json.RawMessage(r.MetricsJSON)
+	if len(metrics) == 0 {
+		metrics = json.RawMessage(`{}`)
+	}
+	return analysisReportDTO{
+		ID:            string(r.ID),
+		SnapshotID:    string(r.SnapshotID),
+		ModelID:       string(r.ModelID),
+		DraftID:       string(r.DraftID),
+		ContentHash:   r.ContentHash,
+		EngineBuild:   r.EngineBuild,
+		Algorithm:     r.Algorithm,
+		EvidenceClass: r.EvidenceClass,
+		Assumptions:   append([]string(nil), r.Assumptions...),
+		Metrics:       metrics,
+		CreatedAt:     r.CreatedAt,
+	}
+}
+
+func (s *Server) analyzeSnapshot(w http.ResponseWriter, r *http.Request) {
+	if !s.requireAuth(w) {
+		return
+	}
+	report, err := s.auth.AnalyzeSnapshot(authoring.SnapshotID(chi.URLParam(r, "snapshotID")))
+	if err != nil {
+		mapAuthoringErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, toAnalysisDTO(report))
+}
+
+func (s *Server) listAnalysisReports(w http.ResponseWriter, r *http.Request) {
+	if !s.requireAuth(w) {
+		return
+	}
+	items, err := s.auth.ListAnalysisReportsBySnapshot(authoring.SnapshotID(chi.URLParam(r, "snapshotID")))
+	if err != nil {
+		mapAuthoringErr(w, err)
+		return
+	}
+	out := make([]analysisReportDTO, 0, len(items))
+	for _, item := range items {
+		out = append(out, toAnalysisDTO(item))
+	}
+	writeJSON(w, http.StatusOK, map[string][]analysisReportDTO{"items": out})
+}
+
+func (s *Server) getAnalysisReport(w http.ResponseWriter, r *http.Request) {
+	if !s.requireAuth(w) {
+		return
+	}
+	report, err := s.auth.GetAnalysisReport(authoring.AnalysisReportID(chi.URLParam(r, "reportID")))
+	if err != nil {
+		mapAuthoringErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, toAnalysisDTO(report))
 }

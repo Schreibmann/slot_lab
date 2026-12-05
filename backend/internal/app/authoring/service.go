@@ -345,3 +345,100 @@ func (s *Service) ResolveValidatedSnapshot(snapshotID authoring.SnapshotID) (Res
 		Label:      label,
 	}, nil
 }
+
+type analysisMetricsPayload struct {
+	Geometry            string             `json:"geometry"`
+	Mode                string             `json:"mode"`
+	ProfileID           string             `json:"profile_id"`
+	StopSpace           int64              `json:"stop_space"`
+	Q                   string             `json:"q"`
+	S                   string             `json:"s"`
+	F                   string             `json:"f"`
+	RawRTP              string             `json:"raw_rtp"`
+	TheoreticalRTP      string             `json:"theoretical_rtp_scaled"`
+	StandardHitProb     string             `json:"standard_hit_prob"`
+	ScatterTrigProb     string             `json:"scatter_trigger_prob"`
+	AnyBaseHitProb      string             `json:"any_base_hit_prob"`
+	ScatterHist         [6]int64           `json:"scatter_hist"`
+	BaseReturnMeanX     string             `json:"base_return_mean_x"`
+	BaseReturnVarianceX string             `json:"base_return_variance_x"`
+	BaseReturnStdDevX   float64            `json:"base_return_std_dev_x"`
+	BaseReturnCV        float64            `json:"base_return_coef_of_variation"`
+	ZeroPayoutProb      string             `json:"zero_payout_prob"`
+	MaxBaseReturnX      string             `json:"max_base_return_x"`
+	Percentiles         map[string]float64 `json:"percentiles"`
+	PaidStake           string             `json:"paid_stake"`
+	PayoutScale         string             `json:"payout_scale"`
+	TargetRTP           string             `json:"target_rtp"`
+}
+
+// AnalyzeSnapshot runs exact analysis + base-spin volatility and stores an immutable report.
+func (s *Service) AnalyzeSnapshot(snapshotID authoring.SnapshotID) (authoring.AnalysisReport, error) {
+	snap, err := s.store.GetSnapshot(snapshotID)
+	if err != nil {
+		return authoring.AnalysisReport{}, err
+	}
+	def, err := DecodeModelDefinition(snap.Definition)
+	if err != nil {
+		return authoring.AnalysisReport{}, authoring.ErrInvariant
+	}
+	base, vol, err := mathcore.ExactAnalyzeDefinition(def)
+	if err != nil {
+		return authoring.AnalysisReport{}, err
+	}
+	theo := base.RawRTP.Mul(def.PayoutScale)
+	payload := analysisMetricsPayload{
+		Geometry:            fmt.Sprintf("%dx%d", def.Geometry.ReelCount, def.Geometry.VisibleRows),
+		Mode:                string(def.Mode),
+		ProfileID:           def.ProfileID,
+		StopSpace:           base.StopSpace,
+		Q:                   base.Q.Display(12),
+		S:                   base.S.Display(12),
+		F:                   base.F.Display(12),
+		RawRTP:              base.RawRTP.Display(12),
+		TheoreticalRTP:      theo.Display(12),
+		StandardHitProb:     base.StandardHitProb.Display(12),
+		ScatterTrigProb:     base.ScatterTrigProb.Display(12),
+		AnyBaseHitProb:      base.AnyBaseHitProb.Display(12),
+		ScatterHist:         base.ScatterHist,
+		BaseReturnMeanX:     vol.MeanX.Display(12),
+		BaseReturnVarianceX: vol.VarianceX.Display(12),
+		BaseReturnStdDevX:   vol.StdDevX,
+		BaseReturnCV:        vol.CoefOfVariation,
+		ZeroPayoutProb:      vol.ZeroPayoutProb.Display(12),
+		MaxBaseReturnX:      vol.MaxReturnX.Display(12),
+		Percentiles:         vol.Percentiles,
+		PaidStake:           vol.PaidStake.Display(4),
+		PayoutScale:         def.PayoutScale.Display(12),
+		TargetRTP:           "0.96",
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return authoring.AnalysisReport{}, err
+	}
+	report := authoring.AnalysisReport{
+		ID:            authoring.AnalysisReportID(s.newID()),
+		SnapshotID:    snap.ID,
+		ModelID:       snap.ModelID,
+		DraftID:       snap.DraftID,
+		ContentHash:   snap.ContentHash,
+		EngineBuild:   s.engineBuild,
+		Algorithm:     vol.Algorithm,
+		EvidenceClass: vol.EvidenceClass,
+		Assumptions:   append([]string(nil), vol.Assumptions...),
+		MetricsJSON:   raw,
+		CreatedAt:     s.now().UTC(),
+	}
+	if err := s.store.CreateAnalysisReport(report); err != nil {
+		return authoring.AnalysisReport{}, err
+	}
+	return report, nil
+}
+
+func (s *Service) GetAnalysisReport(id authoring.AnalysisReportID) (authoring.AnalysisReport, error) {
+	return s.store.GetAnalysisReport(id)
+}
+
+func (s *Service) ListAnalysisReportsBySnapshot(snapshotID authoring.SnapshotID) ([]authoring.AnalysisReport, error) {
+	return s.store.ListAnalysisReportsBySnapshot(snapshotID)
+}

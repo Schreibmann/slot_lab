@@ -33,8 +33,17 @@ func (a Rat) Add(b Rat) Rat {
 	return Rat{r: new(big.Rat).Add(a.r, b.r)}
 }
 
+func (a Rat) Sub(b Rat) Rat {
+	return Rat{r: new(big.Rat).Sub(a.r, b.r)}
+}
+
 func (a Rat) Mul(b Rat) Rat {
 	return Rat{r: new(big.Rat).Mul(a.r, b.r)}
+}
+
+func (a Rat) Float64() float64 {
+	f, _ := a.r.Float64()
+	return f
 }
 
 func (a Rat) Quo(b Rat) (Rat, error) {
