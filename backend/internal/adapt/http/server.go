@@ -31,6 +31,9 @@ func NewServer(emu *emulator.Service) http.Handler {
 	r.Get("/api/v1/catalog", s.listCatalog)
 	r.Post("/api/v1/sessions", s.createSession)
 	r.Get("/api/v1/sessions/{id}", s.getSession)
+	r.Get("/api/v1/sessions/{id}/ledger", s.listLedger)
+	r.Get("/api/v1/sessions/{id}/rounds", s.listRounds)
+	r.Get("/api/v1/sessions/{id}/rounds/{roundID}", s.getRound)
 	r.Post("/api/v1/sessions/{id}/spins", s.spin)
 
 	static := staticFS()
@@ -72,16 +75,16 @@ func (s *Server) listCatalog(w http.ResponseWriter, _ *http.Request) {
 	out := make([]map[string]string, 0, len(items))
 	for _, e := range items {
 		out = append(out, map[string]string{
-			"version_id":    string(e.VersionID),
-			"model_id":      string(e.ModelID),
-			"label":         e.Label,
-			"profile_id":    e.ProfileID,
-			"mode":          string(e.Mode),
-			"geometry":      formatGeo(e.Geometry.ReelCount, e.Geometry.VisibleRows),
-			"content_hash":  e.ContentHash,
+			"version_id":   string(e.VersionID),
+			"model_id":     string(e.ModelID),
+			"label":        e.Label,
+			"profile_id":   e.ProfileID,
+			"mode":         string(e.Mode),
+			"geometry":     formatGeo(e.Geometry.ReelCount, e.Geometry.VisibleRows),
+			"content_hash": e.ContentHash,
 		})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": out})
+	writeJSON(w, http.StatusOK, map[string][]map[string]string{"items": out})
 }
 
 func formatGeo(reels, rows int) string {
@@ -92,18 +95,31 @@ type createSessionReq struct {
 	VersionID string `json:"version_id"`
 }
 
+type sessionCreatedResp struct {
+	Session map[string]string     `json:"session"`
+	Ledger  []domem.LedgerEntry   `json:"ledger"`
+}
+
+type spinResp struct {
+	Session map[string]string `json:"session"`
+	Round   domem.RoundView   `json:"round"`
+}
+
 func (s *Server) createSession(w http.ResponseWriter, r *http.Request) {
 	var req createSessionReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.VersionID == "" {
 		writeErr(w, http.StatusBadRequest, "version_id required")
 		return
 	}
-	sess, err := s.emu.CreateSession(authoring.VersionID(req.VersionID))
+	sess, ledger, err := s.emu.CreateSession(authoring.VersionID(req.VersionID))
 	if err != nil {
 		mapErr(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, s.emu.SessionDTO(sess))
+	writeJSON(w, http.StatusCreated, sessionCreatedResp{
+		Session: s.emu.SessionDTO(sess),
+		Ledger:  ledger,
+	})
 }
 
 func (s *Server) getSession(w http.ResponseWriter, r *http.Request) {
@@ -116,16 +132,57 @@ func (s *Server) getSession(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.emu.SessionDTO(sess))
 }
 
-func (s *Server) spin(w http.ResponseWriter, r *http.Request) {
+func (s *Server) listLedger(w http.ResponseWriter, r *http.Request) {
 	id := domem.SessionID(chi.URLParam(r, "id"))
-	sess, round, err := s.emu.Spin(id)
+	entries, err := s.emu.ListLedger(id)
 	if err != nil {
 		mapErr(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{
-		"session": s.emu.SessionDTO(sess),
-		"round":   round,
+	writeJSON(w, http.StatusOK, map[string][]domem.LedgerEntry{"items": entries})
+}
+
+func (s *Server) listRounds(w http.ResponseWriter, r *http.Request) {
+	id := domem.SessionID(chi.URLParam(r, "id"))
+	rounds, err := s.emu.ListRounds(id)
+	if err != nil {
+		mapErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string][]domem.RoundView{"items": rounds})
+}
+
+func (s *Server) getRound(w http.ResponseWriter, r *http.Request) {
+	sessionID := domem.SessionID(chi.URLParam(r, "id"))
+	roundID := domem.RoundID(chi.URLParam(r, "roundID"))
+	round, err := s.emu.GetRound(sessionID, roundID)
+	if err != nil {
+		mapErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, round)
+}
+
+type spinReq struct {
+	IdempotencyKey string `json:"idempotency_key"`
+}
+
+func (s *Server) spin(w http.ResponseWriter, r *http.Request) {
+	id := domem.SessionID(chi.URLParam(r, "id"))
+	key := r.Header.Get("Idempotency-Key")
+	var req spinReq
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	if key == "" {
+		key = req.IdempotencyKey
+	}
+	sess, round, err := s.emu.Spin(id, key)
+	if err != nil {
+		mapErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, spinResp{
+		Session: s.emu.SessionDTO(sess),
+		Round:   round,
 	})
 }
 
@@ -142,7 +199,7 @@ func mapErr(w http.ResponseWriter, err error) {
 	}
 }
 
-func writeJSON(w http.ResponseWriter, status int, v any) {
+func writeJSON(w http.ResponseWriter, status int, v interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)

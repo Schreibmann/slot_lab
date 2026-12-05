@@ -24,11 +24,18 @@ type CatalogEntry struct {
 	ContentHash string
 }
 
+type sessionState struct {
+	session emulator.Session
+	ledger  []emulator.LedgerEntry
+	rounds  []emulator.RoundView
+	idem    map[string]emulator.RoundView
+}
+
 type Service struct {
 	mu       sync.Mutex
 	catalog  []CatalogEntry
 	byVer    map[authoring.VersionID]CatalogEntry
-	sessions map[emulator.SessionID]*emulator.Session
+	sessions map[emulator.SessionID]*sessionState
 	initial  mathcore.Rat
 	now      func() time.Time
 	newID    func() string
@@ -38,7 +45,7 @@ func NewService(initialGrant mathcore.Rat, catalog []CatalogEntry) *Service {
 	s := &Service{
 		catalog:  append([]CatalogEntry(nil), catalog...),
 		byVer:    make(map[authoring.VersionID]CatalogEntry),
-		sessions: make(map[emulator.SessionID]*emulator.Session),
+		sessions: make(map[emulator.SessionID]*sessionState),
 		initial:  initialGrant,
 		now:      time.Now,
 		newID:    newRandomID,
@@ -63,16 +70,16 @@ func (s *Service) ListCatalog() []CatalogEntry {
 	return out
 }
 
-func (s *Service) CreateSession(versionID authoring.VersionID) (emulator.Session, error) {
+func (s *Service) CreateSession(versionID authoring.VersionID) (emulator.Session, []emulator.LedgerEntry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	entry, ok := s.byVer[versionID]
 	if !ok {
-		return emulator.Session{}, emulator.ErrNotFound
+		return emulator.Session{}, nil, emulator.ErrNotFound
 	}
 	def := entry.Definition
 	now := s.now().UTC()
-	sess := &emulator.Session{
+	sess := emulator.Session{
 		ID:             emulator.SessionID(s.newID()),
 		ModelVersionID: entry.VersionID,
 		ModelID:        entry.ModelID,
@@ -89,8 +96,21 @@ func (s *Service) CreateSession(versionID authoring.VersionID) (emulator.Session
 		CreatedAt:      now,
 		UpdatedAt:      now,
 	}
-	s.sessions[sess.ID] = sess
-	return *sess, nil
+	grant := emulator.LedgerEntry{
+		ID:        emulator.LedgerEntryID(s.newID()),
+		SessionID: sess.ID,
+		Type:      emulator.LedgerInitialGrant,
+		Amount:    s.initial.Display(4),
+		CreatedAt: now,
+	}
+	st := &sessionState{
+		session: sess,
+		ledger:  []emulator.LedgerEntry{grant},
+		rounds:  nil,
+		idem:    make(map[string]emulator.RoundView),
+	}
+	s.sessions[sess.ID] = st
+	return sess, append([]emulator.LedgerEntry(nil), st.ledger...), nil
 }
 
 func defaultStake(def mathcore.ModelDefinition) mathcore.Rat {
@@ -107,20 +127,66 @@ func defaultStake(def mathcore.ModelDefinition) mathcore.Rat {
 func (s *Service) GetSession(id emulator.SessionID) (emulator.Session, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	sess, ok := s.sessions[id]
+	st, ok := s.sessions[id]
 	if !ok {
 		return emulator.Session{}, emulator.ErrNotFound
 	}
-	return *sess, nil
+	return st.session, nil
 }
 
-func (s *Service) Spin(id emulator.SessionID) (emulator.Session, emulator.RoundView, error) {
+func (s *Service) ListLedger(id emulator.SessionID) ([]emulator.LedgerEntry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	sess, ok := s.sessions[id]
+	st, ok := s.sessions[id]
+	if !ok {
+		return nil, emulator.ErrNotFound
+	}
+	out := make([]emulator.LedgerEntry, len(st.ledger))
+	copy(out, st.ledger)
+	return out, nil
+}
+
+func (s *Service) ListRounds(id emulator.SessionID) ([]emulator.RoundView, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st, ok := s.sessions[id]
+	if !ok {
+		return nil, emulator.ErrNotFound
+	}
+	out := make([]emulator.RoundView, len(st.rounds))
+	copy(out, st.rounds)
+	return out, nil
+}
+
+func (s *Service) GetRound(sessionID emulator.SessionID, roundID emulator.RoundID) (emulator.RoundView, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st, ok := s.sessions[sessionID]
+	if !ok {
+		return emulator.RoundView{}, emulator.ErrNotFound
+	}
+	for _, r := range st.rounds {
+		if r.ID == roundID {
+			return r, nil
+		}
+	}
+	return emulator.RoundView{}, emulator.ErrNotFound
+}
+
+func (s *Service) Spin(id emulator.SessionID, idempotencyKey string) (emulator.Session, emulator.RoundView, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st, ok := s.sessions[id]
 	if !ok {
 		return emulator.Session{}, emulator.RoundView{}, emulator.ErrNotFound
 	}
+	if idempotencyKey == "" {
+		idempotencyKey = s.newID()
+	}
+	if cached, hit := st.idem[idempotencyKey]; hit {
+		return st.session, cached, nil
+	}
+	sess := st.session
 	if sess.Status != emulator.SessionActive {
 		return emulator.Session{}, emulator.RoundView{}, emulator.ErrSessionClosed
 	}
@@ -147,28 +213,55 @@ func (s *Service) Spin(id emulator.SessionID) (emulator.Session, emulator.RoundV
 	stopsSeq := make([][3]int, 1, 1+base.FreeSpinsGrant)
 	stopsSeq[0] = baseStops
 	for i := 0; i < base.FreeSpinsGrant; i++ {
-		st, err := adaptrng.DrawReelStops(100)
+		stops, err := adaptrng.DrawReelStops(100)
 		if err != nil {
 			return emulator.Session{}, emulator.RoundView{}, err
 		}
-		stopsSeq = append(stopsSeq, st)
+		stopsSeq = append(stopsSeq, stops)
 	}
 	round, err := mathcore.PlayPaidRound(sess.Strips, sess.Geometry, stake, stopsSeq)
 	if err != nil {
 		return emulator.Session{}, emulator.RoundView{}, err
 	}
 
+	now := s.now().UTC()
+	roundID := emulator.RoundID(s.newID())
 	sess.Balance = sess.Balance.Add(sess.StakePerSpin.Mul(mathcore.MustRat(-1, 1))).Add(round.TotalPayout)
 	sess.RoundCount++
-	sess.UpdatedAt = s.now().UTC()
-	s.sessions[sess.ID] = sess
+	sess.UpdatedAt = now
 
-	view := toRoundView(round, sess.Balance, sess.RoundCount)
-	return *sess, view, nil
+	st.ledger = append(st.ledger,
+		emulator.LedgerEntry{
+			ID:        emulator.LedgerEntryID(s.newID()),
+			SessionID: sess.ID,
+			Type:      emulator.LedgerStakeDebit,
+			Amount:    sess.StakePerSpin.Mul(mathcore.MustRat(-1, 1)).Display(4),
+			RoundID:   roundID,
+			CreatedAt: now,
+		},
+		emulator.LedgerEntry{
+			ID:        emulator.LedgerEntryID(s.newID()),
+			SessionID: sess.ID,
+			Type:      emulator.LedgerPayoutCredit,
+			Amount:    round.TotalPayout.Display(4),
+			RoundID:   roundID,
+			CreatedAt: now,
+		},
+	)
+
+	view := toRoundView(roundID, idempotencyKey, round, sess.Balance, sess.RoundCount)
+	st.rounds = append(st.rounds, view)
+	st.idem[idempotencyKey] = view
+	st.session = sess
+	s.sessions[sess.ID] = st
+	return sess, view, nil
 }
 
-func toRoundView(round mathcore.RoundResult, balance mathcore.Rat, roundIndex int64) emulator.RoundView {
+func toRoundView(id emulator.RoundID, idem string, round mathcore.RoundResult, balance mathcore.Rat, roundIndex int64) emulator.RoundView {
 	return emulator.RoundView{
+		ID:           id,
+		RoundIndex:   roundIndex,
+		Idempotency:  idem,
 		PaidStake:    round.PaidStake.Display(4),
 		TotalPayout:  round.TotalPayout.Display(4),
 		NetResult:    round.NetResult.Display(4),

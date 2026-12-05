@@ -16,6 +16,8 @@ var (
 )
 
 type SessionID string
+type LedgerEntryID string
+type RoundID string
 
 type SessionStatus string
 
@@ -24,40 +26,60 @@ const (
 	SessionClosed SessionStatus = "CLOSED"
 )
 
+type LedgerEntryType string
+
+const (
+	LedgerInitialGrant LedgerEntryType = "SESSION_INITIAL_VC_GRANT"
+	LedgerStakeDebit   LedgerEntryType = "STAKE_DEBIT"
+	LedgerPayoutCredit LedgerEntryType = "PAYOUT_CREDIT"
+)
+
 type Session struct {
-	ID              SessionID
-	ModelVersionID  authoring.VersionID
-	ModelID         authoring.ModelID
-	DefinitionHash  string
-	Status          SessionStatus
-	Balance         mathcore.Rat
-	StakePerSpin    mathcore.Rat
-	Geometry        mathcore.Geometry
-	Mode            mathcore.EvalMode
-	Lines           [][3]int
-	Strips          [3][]mathcore.Symbol
-	PayoutScale     mathcore.Rat
-	RoundCount      int64
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	ID             SessionID
+	ModelVersionID authoring.VersionID
+	ModelID        authoring.ModelID
+	DefinitionHash string
+	Status         SessionStatus
+	Balance        mathcore.Rat
+	StakePerSpin   mathcore.Rat
+	Geometry       mathcore.Geometry
+	Mode           mathcore.EvalMode
+	Lines          [][3]int
+	Strips         [3][]mathcore.Symbol
+	PayoutScale    mathcore.Rat
+	RoundCount     int64
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type LedgerEntry struct {
+	ID        LedgerEntryID   `json:"id"`
+	SessionID SessionID       `json:"session_id"`
+	Type      LedgerEntryType `json:"type"`
+	Amount    string          `json:"amount"`
+	RoundID   RoundID         `json:"round_id,omitempty"`
+	CreatedAt time.Time       `json:"created_at"`
 }
 
 type SpinView struct {
-	RoundIndex   int64             `json:"round_index"`
-	Stops        [3]int            `json:"stops"`
-	Grid         [][]string        `json:"grid"`
-	ScatterCount int               `json:"scatter_count"`
-	StandardWins int               `json:"standard_win_count"`
-	SpinPayout   string            `json:"spin_payout"`
-	Phase        string            `json:"phase"`
-	FreeSpins    int               `json:"free_spins_grant"`
+	RoundIndex   int64      `json:"round_index"`
+	Stops        [3]int     `json:"stops"`
+	Grid         [][]string `json:"grid"`
+	ScatterCount int        `json:"scatter_count"`
+	StandardWins int        `json:"standard_win_count"`
+	SpinPayout   string     `json:"spin_payout"`
+	Phase        string     `json:"phase"`
+	FreeSpins    int        `json:"free_spins_grant"`
 }
 
 type RoundView struct {
-	PaidStake   string     `json:"paid_stake"`
-	TotalPayout string     `json:"total_payout"`
-	NetResult   string     `json:"net_result"`
-	BalanceAfter string    `json:"balance_after"`
-	Base        SpinView   `json:"base"`
-	Bonus       []SpinView `json:"bonus"`
+	ID           RoundID    `json:"id"`
+	RoundIndex   int64      `json:"round_index"`
+	Idempotency  string     `json:"idempotency_key"`
+	PaidStake    string     `json:"paid_stake"`
+	TotalPayout  string     `json:"total_payout"`
+	NetResult    string     `json:"net_result"`
+	BalanceAfter string     `json:"balance_after"`
+	Base         SpinView   `json:"base"`
+	Bonus        []SpinView `json:"bonus"`
 }

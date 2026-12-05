@@ -2,6 +2,11 @@ const el = (id) => document.getElementById(id);
 
 let sessionId = null;
 
+function newIdempotencyKey() {
+  if (crypto.randomUUID) return crypto.randomUUID();
+  return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
 async function api(path, opts = {}) {
   const res = await fetch(path, {
     headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
@@ -60,12 +65,58 @@ function renderRound(round) {
     .map((b, i) => `  FS#${i + 1} payout=${b.spin_payout} scatter=${b.scatter_count} wins=${b.standard_win_count} phase=${b.phase}`)
     .join("\n");
   el("round-log").textContent = [
+    `id=${round.id}  key=${round.idempotency_key}`,
     `stake=${round.paid_stake}  payout=${round.total_payout}  net=${round.net_result}`,
     `balance_after=${round.balance_after}`,
     `base stops=${JSON.stringify(round.base.stops)} scatter=${round.base.scatter_count} wins=${round.base.standard_win_count} fs_grant=${round.base.free_spins_grant}`,
     `base payout=${round.base.spin_payout}`,
     bonus ? `bonus:\n${bonus}` : "bonus: none",
   ].join("\n");
+}
+
+function renderRounds(items) {
+  const list = el("rounds-list");
+  list.innerHTML = "";
+  const ordered = (items || []).slice().reverse();
+  if (!ordered.length) {
+    list.innerHTML = "<li class=\"empty\">Пока нет раундов</li>";
+    return;
+  }
+  for (const round of ordered) {
+    const li = document.createElement("li");
+    li.innerHTML = `<button type="button" data-round="${round.id}">#${round.round_index}</button>` +
+      `<span>net ${round.net_result}</span>` +
+      `<span>bal ${round.balance_after}</span>`;
+    list.appendChild(li);
+  }
+}
+
+function renderLedger(items) {
+  const list = el("ledger-list");
+  list.innerHTML = "";
+  const ordered = (items || []).slice().reverse();
+  if (!ordered.length) {
+    list.innerHTML = "<li class=\"empty\">Ledger пуст</li>";
+    return;
+  }
+  for (const entry of ordered) {
+    const li = document.createElement("li");
+    li.innerHTML =
+      `<code>${entry.type}</code>` +
+      `<strong>${entry.amount}</strong>` +
+      `<span>${entry.round_id ? "round " + entry.round_id.slice(0, 8) : "—"}</span>`;
+    list.appendChild(li);
+  }
+}
+
+async function refreshHistory() {
+  if (!sessionId) return;
+  const [rounds, ledger] = await Promise.all([
+    api(`/api/v1/sessions/${sessionId}/rounds`),
+    api(`/api/v1/sessions/${sessionId}/ledger`),
+  ]);
+  renderRounds(rounds.items);
+  renderLedger(ledger.items);
 }
 
 async function loadCatalog() {
@@ -83,11 +134,13 @@ async function loadCatalog() {
 async function newSession() {
   showError("");
   const version_id = el("catalog").value;
-  const session = await api("/api/v1/sessions", {
+  const data = await api("/api/v1/sessions", {
     method: "POST",
     body: JSON.stringify({ version_id }),
   });
-  renderSession(session);
+  renderSession(data.session);
+  renderLedger(data.ledger || []);
+  renderRounds([]);
   el("reels").innerHTML = "";
   el("round-log").textContent = "Сессия создана. Нажмите Spin.";
 }
@@ -95,13 +148,22 @@ async function newSession() {
 async function spin() {
   showError("");
   if (!sessionId) return;
-  try {
-    const data = await api(`/api/v1/sessions/${sessionId}/spins`, { method: "POST", body: "{}" });
-    renderSession(data.session);
-    renderRound(data.round);
-  } catch (err) {
-    showError(err.message);
-  }
+  const key = newIdempotencyKey();
+  const data = await api(`/api/v1/sessions/${sessionId}/spins`, {
+    method: "POST",
+    headers: { "Idempotency-Key": key },
+    body: JSON.stringify({ idempotency_key: key }),
+  });
+  renderSession(data.session);
+  renderRound(data.round);
+  await refreshHistory();
+}
+
+async function openRound(roundId) {
+  showError("");
+  if (!sessionId || !roundId) return;
+  const round = await api(`/api/v1/sessions/${sessionId}/rounds/${roundId}`);
+  renderRound(round);
 }
 
 el("btn-session").addEventListener("click", () => {
@@ -109,6 +171,11 @@ el("btn-session").addEventListener("click", () => {
 });
 el("btn-spin").addEventListener("click", () => {
   spin().catch((e) => showError(e.message));
+});
+el("rounds-list").addEventListener("click", (ev) => {
+  const btn = ev.target.closest("button[data-round]");
+  if (!btn) return;
+  openRound(btn.getAttribute("data-round")).catch((e) => showError(e.message));
 });
 
 loadCatalog().catch((e) => showError(e.message));

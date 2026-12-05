@@ -170,8 +170,8 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 - [x] Catalog reference-версий (in-memory bootstrap)
 - [x] Session + стартовый VC grant (10 000) + spin через shared mathcore
 - [x] Browser UI на http://127.0.0.1:8080 (`go run ./cmd/slotlab`)
-- [ ] Immutable VC ledger (append-only) + idempotency keys
-- [ ] History и read-only replay
+- [x] Immutable VC ledger (append-only) + idempotency keys
+- [x] History и read-only replay (`/rounds`, `/ledger`, replay по round id)
 - [ ] Preview sessions из draft snapshot
 
 ### Phase 6 — Product integration and hardening
