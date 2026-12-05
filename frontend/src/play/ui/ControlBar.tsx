@@ -8,21 +8,45 @@ type Props = {
   onToggleTurbo: () => void
 }
 
+function SwitchToggle({
+  label,
+  pressed,
+  disabled,
+  onClick,
+}: {
+  label: string
+  pressed: boolean
+  disabled?: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      className={`play-switch${pressed ? ' play-switch--on' : ''}`}
+      onClick={onClick}
+      disabled={disabled}
+      aria-pressed={pressed}
+    >
+      <span className="play-switch__label">{label}</span>
+      <span className="play-switch__track" aria-hidden="true">
+        <span className="play-switch__knob" />
+      </span>
+    </button>
+  )
+}
+
 export function ControlBar({ canSpin, spinning, auto, turbo, onSpin, onToggleAuto, onToggleTurbo }: Props) {
   // In auto mode keep the Stop face between rounds so the button doesn't flicker to Spin.
   const showStop = spinning || auto
   const spinLabel = showStop ? 'Стоп' : 'Крутить'
   return (
     <div className="play-controls">
-      <button
-        type="button"
-        className={`play-toggle${auto ? ' play-toggle--on' : ''}`}
+      <SwitchToggle
+        label="Авто"
+        pressed={auto}
         onClick={onToggleAuto}
         disabled={!canSpin && !auto}
-        aria-pressed={auto}
-      >
-        {auto ? 'Авто: стоп' : 'Авто'}
-      </button>
+      />
       <button
         type="button"
         className={`play-spin${showStop ? ' play-spin--busy' : ''}`}
@@ -43,14 +67,7 @@ export function ControlBar({ canSpin, spinning, auto, turbo, onSpin, onToggleAut
         </svg>
         <span>{spinLabel}</span>
       </button>
-      <button
-        type="button"
-        className={`play-toggle${turbo ? ' play-toggle--on' : ''}`}
-        onClick={onToggleTurbo}
-        aria-pressed={turbo}
-      >
-        Турбо
-      </button>
+      <SwitchToggle label="Турбо" pressed={turbo} onClick={onToggleTurbo} />
     </div>
   )
 }
