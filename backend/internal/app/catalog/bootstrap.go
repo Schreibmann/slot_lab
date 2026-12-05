@@ -81,6 +81,42 @@ func Reference3x5AllWays() (emulator.CatalogEntry, error) {
 	}, nil
 }
 
+func catalogEntryFromDef(versionID, modelID, label string, def mathcore.ModelDefinition) (emulator.CatalogEntry, error) {
+	if err := def.Validate(); err != nil {
+		return emulator.CatalogEntry{}, err
+	}
+	raw, err := appauth.EncodeModelDefinition(def)
+	if err != nil {
+		return emulator.CatalogEntry{}, err
+	}
+	return emulator.CatalogEntry{
+		VersionID:   authoring.VersionID(versionID),
+		ModelID:     authoring.ModelID(modelID),
+		Label:       label,
+		ProfileID:   def.ProfileID,
+		Mode:        def.Mode,
+		Geometry:    def.Geometry,
+		Definition:  def,
+		ContentHash: authoring.CanonicalHash(raw),
+	}, nil
+}
+
+func Reference3x3PaylinesCatalog() (emulator.CatalogEntry, error) {
+	def, err := Reference3x3Paylines()
+	if err != nil {
+		return emulator.CatalogEntry{}, err
+	}
+	return catalogEntryFromDef("ref-3x3-paylines-v1", "ref-3x3", "Reference 3×3 Paylines 9", def)
+}
+
+func Reference3x3AllWaysCatalog() (emulator.CatalogEntry, error) {
+	def, err := Reference3x3AllWays()
+	if err != nil {
+		return emulator.CatalogEntry{}, err
+	}
+	return catalogEntryFromDef("ref-3x3-allways-v1", "ref-3x3", "Reference 3×3 All Ways 27", def)
+}
+
 func DefaultCatalog() ([]emulator.CatalogEntry, error) {
 	a, err := Reference3x5Paylines()
 	if err != nil {
@@ -90,5 +126,13 @@ func DefaultCatalog() ([]emulator.CatalogEntry, error) {
 	if err != nil {
 		return nil, fmt.Errorf("allways catalog: %w", err)
 	}
-	return []emulator.CatalogEntry{a, b}, nil
+	c, err := Reference3x3PaylinesCatalog()
+	if err != nil {
+		return nil, fmt.Errorf("3x3 paylines catalog: %w", err)
+	}
+	d, err := Reference3x3AllWaysCatalog()
+	if err != nil {
+		return nil, fmt.Errorf("3x3 allways catalog: %w", err)
+	}
+	return []emulator.CatalogEntry{a, b, c, d}, nil
 }

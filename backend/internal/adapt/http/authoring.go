@@ -8,11 +8,15 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"slotlab/internal/app/catalog"
 	"slotlab/internal/app/emulator"
 	"slotlab/internal/domain/authoring"
 )
 
 func (s *Server) registerAuthoringRoutes(r chi.Router) {
+	r.Get("/api/v1/templates", s.listTemplates)
+	r.Post("/api/v1/models/from-template", s.createModelFromTemplate)
+
 	r.Get("/api/v1/models", s.listModels)
 	r.Post("/api/v1/models", s.createModel)
 	r.Get("/api/v1/models/{modelID}", s.getModel)
@@ -209,6 +213,40 @@ type createModelReq struct {
 	Name string `json:"name"`
 }
 
+type createFromTemplateReq struct {
+	Name       string `json:"name"`
+	TemplateID string `json:"template_id"`
+}
+
+type templateDTO struct {
+	ID          string `json:"id"`
+	Label       string `json:"label"`
+	ProfileID   string `json:"profile_id"`
+	Mode        string `json:"mode"`
+	Geometry    string `json:"geometry"`
+	ContentHash string `json:"content_hash"`
+}
+
+func (s *Server) listTemplates(w http.ResponseWriter, _ *http.Request) {
+	items, err := catalog.BuiltinTemplates()
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	out := make([]templateDTO, 0, len(items))
+	for _, t := range items {
+		out = append(out, templateDTO{
+			ID:          t.ID,
+			Label:       t.Label,
+			ProfileID:   t.ProfileID,
+			Mode:        string(t.Mode),
+			Geometry:    formatGeo(t.Geometry.ReelCount, t.Geometry.VisibleRows),
+			ContentHash: t.ContentHash,
+		})
+	}
+	writeJSON(w, http.StatusOK, map[string][]templateDTO{"items": out})
+}
+
 func (s *Server) createModel(w http.ResponseWriter, r *http.Request) {
 	if !s.requireAuth(w) {
 		return
@@ -229,6 +267,36 @@ func (s *Server) createModel(w http.ResponseWriter, r *http.Request) {
 	}{
 		Model: toModelDTO(model),
 		Draft: toDraftDTO(draft),
+	})
+}
+
+func (s *Server) createModelFromTemplate(w http.ResponseWriter, r *http.Request) {
+	if !s.requireAuth(w) {
+		return
+	}
+	var req createFromTemplateReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name == "" || req.TemplateID == "" {
+		writeErr(w, http.StatusBadRequest, "name and template_id required")
+		return
+	}
+	tmpl, err := catalog.TemplateByID(req.TemplateID)
+	if err != nil {
+		mapAuthoringErr(w, err)
+		return
+	}
+	model, draft, err := s.auth.CreateModelFromTemplate(req.Name, tmpl.ID, tmpl.Raw)
+	if err != nil {
+		mapAuthoringErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, struct {
+		Model      modelDTO    `json:"model"`
+		Draft      draftDTO    `json:"draft"`
+		TemplateID string      `json:"template_id"`
+	}{
+		Model:      toModelDTO(model),
+		Draft:      toDraftDTO(draft),
+		TemplateID: tmpl.ID,
 	})
 }
 

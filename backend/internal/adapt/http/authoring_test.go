@@ -25,10 +25,37 @@ func TestAuthoringHTTPLifecycle(t *testing.T) {
 	emu := emulator.NewServiceWithPreviews(mathcore.MustRat(1000, 1), cat, nil)
 	handler := httpapi.NewServer(emu, auth)
 
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/templates", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("templates status=%d body=%s", rec.Code, rec.Body.String())
+	}
+	var templates struct {
+		Items []struct {
+			ID string `json:"id"`
+		} `json:"items"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &templates); err != nil {
+		t.Fatal(err)
+	}
+	if len(templates.Items) < 4 {
+		t.Fatalf("templates=%+v", templates.Items)
+	}
+
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/models/from-template", bytes.NewBufferString(
+		`{"name":"From Template","template_id":"tmpl-3x5-paylines"}`,
+	))
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("from-template status=%d body=%s", rec.Code, rec.Body.String())
+	}
+
 	// create model
 	createBody := bytes.NewBufferString(`{"name":"Lab Model"}`)
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/models", createBody)
-	rec := httptest.NewRecorder()
+	req = httptest.NewRequest(http.MethodPost, "/api/v1/models", createBody)
+	rec = httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create model status=%d body=%s", rec.Code, rec.Body.String())

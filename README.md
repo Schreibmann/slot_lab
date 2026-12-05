@@ -144,7 +144,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 - [x] Application use cases (`internal/app/authoring`) — без HTTP
 - [x] HTTP API эмулятора (каталог / сессии / spin) — MVP
 - [x] HTTP API для authoring (models/drafts/snapshots/validate/versions/publish)
-- [ ] Built-in templates
+- [x] Built-in templates (`GET /templates`, `POST /models/from-template`; 3×5 + 3×3)
 - [ ] PostgreSQL persistence (можно подключать — install разрешён)
 
 ### Phase 3 — Math Lab analytical workflow
@@ -152,7 +152,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 - [x] Exact analysis 3×5 Paylines / All Ways (1e6 stop triplets) — `mathcore.ExactAnalyze3x5`
 - [x] Q / S / F / raw RTP / base hit rates vs reference fixtures
 - [x] Payout-scale calibration check (`0.96 / R_raw`)
-- [ ] Exact analysis 3×3
+- [x] Exact analysis 3×3 — `mathcore.ExactAnalyze3x3` (+ catalog entries)
 - [ ] Volatility / distribution metrics
 - [ ] Analysis reports, привязанные к immutable snapshots (app layer)
 
