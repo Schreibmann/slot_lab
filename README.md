@@ -85,7 +85,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 | 0 | Спецификации и mathematical baseline | Done |
 | 1 | Mathematical Core foundation | Done |
 | 2 | Persistence + Model Builder lifecycle | In progress (2A domain/memory; PG deferred) |
-| 3 | Math Lab analytical workflow | Todo |
+| 3 | Math Lab analytical workflow | In progress (exact 3×5 analysis) |
 | 4 | Simulation jobs + Monte Carlo | Todo |
 | 5 | Slot Emulator | Todo |
 | 6 | Product integration + hardening | Todo |
@@ -109,7 +109,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 - [x] Wild, Scatter, Free Spins (non-retrigger)
 - [x] Spin + paid-round aggregation
 - [x] Unit / property / golden tests (`backend/internal/mathcore`)
-- [ ] Полный exact RTP enumeration по всем stop triplets (перенесено в Phase 3)
+- [x] Полный exact RTP enumeration по всем stop triplets → Phase 3 (`ExactAnalyze3x5`)
 
 ### Phase 2 — Persistence and Model Builder lifecycle
 
@@ -125,11 +125,12 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 
 ### Phase 3 — Math Lab analytical workflow
 
-- [ ] Exact analysis для конечных state spaces (в т.ч. 1e6 stop triplets)
-- [ ] RTP / hit-frequency / bonus metrics с method labels
-- [ ] Volatility / distribution (где поддерживается)
-- [ ] Fixed payout-scale calibration
-- [ ] Analysis reports, привязанные к immutable snapshots
+- [x] Exact analysis 3×5 Paylines / All Ways (1e6 stop triplets) — `mathcore.ExactAnalyze3x5`
+- [x] Q / S / F / raw RTP / base hit rates vs reference fixtures
+- [x] Payout-scale calibration check (`0.96 / R_raw`)
+- [ ] Exact analysis 3×3
+- [ ] Volatility / distribution metrics
+- [ ] Analysis reports, привязанные к immutable snapshots (app layer)
 
 ### Phase 4 — Simulation jobs and Monte Carlo
 
