@@ -1,0 +1,21 @@
+# Local agent / SDD scratch
+.superpowers/
+
+# Go
+backend/bin/
+*.exe
+*.test
+*.out
+coverage.out
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Env / secrets
+.env
+.env.*
+!.env.example
