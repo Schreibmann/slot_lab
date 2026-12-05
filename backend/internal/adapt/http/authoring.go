@@ -39,6 +39,7 @@ func (s *Server) registerAuthoringRoutes(r chi.Router) {
 	r.Post("/api/v1/snapshots/{snapshotID}/analyze", s.analyzeSnapshot)
 	r.Get("/api/v1/snapshots/{snapshotID}/analysis", s.listAnalysisReports)
 	r.Get("/api/v1/analysis/{reportID}", s.getAnalysisReport)
+	r.Post("/api/v1/analysis/compare", s.compareAnalysisReports)
 
 	r.Get("/api/v1/validations/{validationID}", s.getValidation)
 	r.Get("/api/v1/versions/{versionID}", s.getVersion)
@@ -700,4 +701,29 @@ func (s *Server) getAnalysisReport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, toAnalysisDTO(report))
+}
+
+type compareAnalysisReq struct {
+	LeftID  string `json:"left_id"`
+	RightID string `json:"right_id"`
+}
+
+func (s *Server) compareAnalysisReports(w http.ResponseWriter, r *http.Request) {
+	if !s.requireAuth(w) {
+		return
+	}
+	var req compareAnalysisReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.LeftID == "" || req.RightID == "" {
+		writeErr(w, http.StatusBadRequest, "left_id and right_id required")
+		return
+	}
+	out, err := s.auth.CompareAnalysisReports(
+		authoring.AnalysisReportID(req.LeftID),
+		authoring.AnalysisReportID(req.RightID),
+	)
+	if err != nil {
+		mapAuthoringErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, out)
 }
