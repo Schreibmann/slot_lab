@@ -181,7 +181,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 - [ ] React Model Builder
 - [ ] Math Lab dashboards / сравнение отчётов
 - [ ] Emulator UI
-- [ ] Export/import декларативных definitions
+- [x] Export/import декларативных definitions (`GET …/export`, `POST /imports`)
 - [ ] Observability, security, restore, release gates
 
 ### Phase 7 — Advanced mathematical features (backlog)
