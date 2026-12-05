@@ -153,8 +153,8 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 - [x] Q / S / F / raw RTP / base hit rates vs reference fixtures
 - [x] Payout-scale calibration check (`0.96 / R_raw`)
 - [x] Exact analysis 3×3 — `mathcore.ExactAnalyze3x3` (+ catalog entries)
-- [ ] Volatility / distribution metrics
-- [ ] Analysis reports, привязанные к immutable snapshots (app layer)
+- [x] Volatility / distribution metrics (`ExactBaseVolatility`, σ of base return X)
+- [x] Analysis reports, привязанные к immutable snapshots (`POST …/analyze`)
 
 ### Phase 4 — Simulation jobs and Monte Carlo
 

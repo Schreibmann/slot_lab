@@ -15,6 +15,7 @@ type AuthoringStore struct {
 	validations  map[authoring.ValidationID]authoring.ValidationReport
 	versions     map[authoring.VersionID]authoring.ModelVersion
 	publications map[authoring.PublicationID]authoring.Publication
+	analyses     map[authoring.AnalysisReportID]authoring.AnalysisReport
 }
 
 func NewAuthoringStore() *AuthoringStore {
@@ -25,6 +26,7 @@ func NewAuthoringStore() *AuthoringStore {
 		validations:  make(map[authoring.ValidationID]authoring.ValidationReport),
 		versions:     make(map[authoring.VersionID]authoring.ModelVersion),
 		publications: make(map[authoring.PublicationID]authoring.Publication),
+		analyses:     make(map[authoring.AnalysisReportID]authoring.AnalysisReport),
 	}
 }
 
@@ -238,6 +240,38 @@ func (s *AuthoringStore) ListPublications() ([]authoring.Publication, error) {
 	out := make([]authoring.Publication, 0, len(s.publications))
 	for _, p := range s.publications {
 		out = append(out, p)
+	}
+	return out, nil
+}
+
+func (s *AuthoringStore) CreateAnalysisReport(r authoring.AnalysisReport) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.analyses[r.ID]; ok {
+		return authoring.ErrInvariant
+	}
+	s.analyses[r.ID] = r
+	return nil
+}
+
+func (s *AuthoringStore) GetAnalysisReport(id authoring.AnalysisReportID) (authoring.AnalysisReport, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	r, ok := s.analyses[id]
+	if !ok {
+		return authoring.AnalysisReport{}, authoring.ErrNotFound
+	}
+	return r, nil
+}
+
+func (s *AuthoringStore) ListAnalysisReportsBySnapshot(snapshotID authoring.SnapshotID) ([]authoring.AnalysisReport, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]authoring.AnalysisReport, 0)
+	for _, r := range s.analyses {
+		if r.SnapshotID == snapshotID {
+			out = append(out, r)
+		}
 	}
 	return out, nil
 }

@@ -6,3 +6,4 @@ type SnapshotID string
 type ValidationID string
 type VersionID string
 type PublicationID string
+type AnalysisReportID string

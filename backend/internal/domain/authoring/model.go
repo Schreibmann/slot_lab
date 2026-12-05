@@ -69,3 +69,19 @@ type Publication struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
+
+// AnalysisReport is an immutable analytical result bound to one snapshot hash.
+type AnalysisReport struct {
+	ID            AnalysisReportID
+	SnapshotID    SnapshotID
+	ModelID       ModelID
+	DraftID       DraftID
+	ContentHash   string
+	EngineBuild   string
+	Algorithm     string
+	EvidenceClass string
+	Assumptions   []string
+	// MetricsJSON is a stable presentation payload for API clients.
+	MetricsJSON []byte
+	CreatedAt   time.Time
+}

@@ -28,4 +28,8 @@ type AuthoringStore interface {
 	GetPublication(id authoring.PublicationID) (authoring.Publication, error)
 	UpdatePublication(p authoring.Publication) error
 	ListPublications() ([]authoring.Publication, error)
+
+	CreateAnalysisReport(r authoring.AnalysisReport) error
+	GetAnalysisReport(id authoring.AnalysisReportID) (authoring.AnalysisReport, error)
+	ListAnalysisReportsBySnapshot(snapshotID authoring.SnapshotID) ([]authoring.AnalysisReport, error)
 }
