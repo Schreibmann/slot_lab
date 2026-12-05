@@ -62,6 +62,7 @@ func NewServerWithConfig(emu *emulator.Service, auth *appauth.Service, jobs *sim
 	r.Post("/api/v1/sessions", s.createSession)
 	r.Post("/api/v1/preview-sessions", s.createPreviewSession)
 	r.Get("/api/v1/sessions/{id}", s.getSession)
+	r.Get("/api/v1/sessions/{id}/presentation", s.getPresentation)
 	r.Get("/api/v1/sessions/{id}/ledger", s.listLedger)
 	r.Get("/api/v1/sessions/{id}/rounds", s.listRounds)
 	r.Get("/api/v1/sessions/{id}/rounds/{roundID}", s.getRound)
@@ -71,12 +72,22 @@ func NewServerWithConfig(emu *emulator.Service, auth *appauth.Service, jobs *sim
 
 	static := staticFS()
 	r.Get("/", func(w http.ResponseWriter, req *http.Request) {
+		target := "/play/"
+		if req.URL.RawQuery != "" {
+			target += "?" + req.URL.RawQuery
+		}
+		http.Redirect(w, req, target, http.StatusFound)
+	})
+	r.Get("/lab", func(w http.ResponseWriter, req *http.Request) {
+		http.Redirect(w, req, "/lab/", http.StatusFound)
+	})
+	r.Get("/lab/", func(w http.ResponseWriter, req *http.Request) {
 		serveStaticFile(w, req, static, "index.html")
 	})
-	r.Get("/styles.css", func(w http.ResponseWriter, req *http.Request) {
+	r.Get("/lab/styles.css", func(w http.ResponseWriter, req *http.Request) {
 		serveStaticFile(w, req, static, "styles.css")
 	})
-	r.Get("/app.js", func(w http.ResponseWriter, req *http.Request) {
+	r.Get("/lab/app.js", func(w http.ResponseWriter, req *http.Request) {
 		serveStaticFile(w, req, static, "app.js")
 	})
 	return r
@@ -223,6 +234,16 @@ func (s *Server) getSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, s.emu.SessionDTO(sess))
+}
+
+func (s *Server) getPresentation(w http.ResponseWriter, r *http.Request) {
+	id := domem.SessionID(chi.URLParam(r, "id"))
+	p, err := s.emu.Presentation(id)
+	if err != nil {
+		mapErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, p)
 }
 
 func (s *Server) listLedger(w http.ResponseWriter, r *http.Request) {

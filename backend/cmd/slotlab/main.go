@@ -102,7 +102,9 @@ func main() {
 	log.Printf("SLOT LAB listening on http://%s", *addr)
 	log.Printf("persistence=%s; resumed sessions=%d jobs=%d", persistenceMode, sessionsResumed, jobsResumed)
 	log.Printf("open the URL in a browser; API health: http://%s/api/health", *addr)
+	log.Printf("Emulator UI: http://%s/play/", *addr)
 	log.Printf("Model Builder UI: http://%s/builder/", *addr)
+	log.Printf("Math Lab (static): http://%s/lab/", *addr)
 	log.Printf("preview snapshot ready: %s (rev %d)", preview.SnapshotID, preview.DraftRevision)
 	if *gateToken != "" {
 		log.Printf("lab gate token: enabled (header X-Lab-Token or Authorization: Bearer)")

@@ -75,6 +75,13 @@ type LedgerEntry struct {
 	CreatedAt time.Time       `json:"created_at"`
 }
 
+type WinView struct {
+	LineIndex int    `json:"line_index"`
+	Rows      [3]int `json:"rows"`
+	Symbol    string `json:"symbol"`
+	Award     string `json:"award"`
+}
+
 type SpinView struct {
 	RoundIndex   int64      `json:"round_index"`
 	Stops        [3]int     `json:"stops"`
@@ -84,6 +91,30 @@ type SpinView struct {
 	SpinPayout   string     `json:"spin_payout"`
 	Phase        string     `json:"phase"`
 	FreeSpins    int        `json:"free_spins_grant"`
+	Wins         []WinView  `json:"wins,omitempty"`
+	ScatterAward string     `json:"scatter_award,omitempty"`
+}
+
+// Presentation is client-facing data needed to render reels for a session.
+type Presentation struct {
+	SessionID    SessionID         `json:"session_id"`
+	Geometry     PresentationGeo   `json:"geometry"`
+	Mode         string            `json:"mode"`
+	Lines        [][3]int          `json:"lines"`
+	Strips       [3][]string       `json:"strips"`
+	Symbols      []PresentationSym `json:"symbols"`
+	StakePerSpin string            `json:"stake_per_spin"`
+}
+
+type PresentationGeo struct {
+	ReelCount   int `json:"reel_count"`
+	VisibleRows int `json:"visible_rows"`
+}
+
+type PresentationSym struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	Role  string `json:"role"`
 }
 
 type RoundView struct {
