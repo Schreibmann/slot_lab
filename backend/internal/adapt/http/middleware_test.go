@@ -48,4 +48,38 @@ func TestHealthObservabilityAndSecurityHeaders(t *testing.T) {
 	if body["requests"] == "" || body["uptime_sec"] == "" {
 		t.Fatalf("missing counters: %v", body)
 	}
+	if body["gate_token"] != "off" {
+		t.Fatalf("gate_token=%q", body["gate_token"])
+	}
+}
+
+func TestGateTokenProtectsAPIV1(t *testing.T) {
+	cat, err := catalog.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	emu := emulator.NewServiceWithPreviews(mathcore.MustRat(1000, 1), cat, nil)
+	handler := httpapi.NewServerWithConfig(emu, nil, nil, httpapi.ServerConfig{GateToken: "secret"})
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/catalog", nil)
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("without token status=%d", rec.Code)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/catalog", nil)
+	req.Header.Set("X-Lab-Token", "secret")
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("with token status=%d body=%s", rec.Code, rec.Body.String())
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/api/health", nil)
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("health status=%d", rec.Code)
+	}
 }

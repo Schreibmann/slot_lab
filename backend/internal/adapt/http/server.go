@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
@@ -18,14 +19,32 @@ import (
 )
 
 type Server struct {
-	emu  *emulator.Service
-	auth *appauth.Service
-	jobs *simulation.JobService
-	obs  *obsState
+	emu         *emulator.Service
+	auth        *appauth.Service
+	jobs        *simulation.JobService
+	obs         *obsState
+	gateToken   string
+	expensiveRL *rateLimiter
+}
+
+// ServerConfig optional HTTP hardening knobs.
+type ServerConfig struct {
+	GateToken string
 }
 
 func NewServer(emu *emulator.Service, auth *appauth.Service, jobs *simulation.JobService) http.Handler {
-	s := &Server{emu: emu, auth: auth, jobs: jobs, obs: newObs()}
+	return NewServerWithConfig(emu, auth, jobs, ServerConfig{})
+}
+
+func NewServerWithConfig(emu *emulator.Service, auth *appauth.Service, jobs *simulation.JobService, cfg ServerConfig) http.Handler {
+	s := &Server{
+		emu:         emu,
+		auth:        auth,
+		jobs:        jobs,
+		obs:         newObs(),
+		gateToken:   cfg.GateToken,
+		expensiveRL: newRateLimiter(10*time.Second, 8),
+	}
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
 	r.Use(chimw.RealIP)
@@ -33,6 +52,8 @@ func NewServer(emu *emulator.Service, auth *appauth.Service, jobs *simulation.Jo
 	r.Use(chimw.Recoverer)
 	r.Use(securityHeaders)
 	r.Use(s.withObs)
+	r.Use(s.withGateToken)
+	r.Use(s.withExpensiveRateLimit)
 
 	r.Get("/api/health", s.health)
 	r.Get("/api/v1/catalog", s.listCatalog)

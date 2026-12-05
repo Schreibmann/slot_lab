@@ -40,6 +40,16 @@ main {
 h1 { margin: 0 0 0.4rem; font-size: 2rem; }
 .lead { color: var(--muted); margin: 0 0 1.5rem; }
 
+.gate-token {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-width: 280px;
+  margin: 0 0 1rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
 .tabs {
   display: flex;
   flex-wrap: wrap;

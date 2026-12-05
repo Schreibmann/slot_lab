@@ -28,9 +28,18 @@ function sleep(ms) {
   });
 }
 
+function labToken() {
+  const input = el("lab-token");
+  if (!input) return "";
+  return input.value.trim();
+}
+
 async function api(path, opts = {}) {
+  const headers = { "Content-Type": "application/json", ...(opts.headers || {}) };
+  const token = labToken();
+  if (token) headers["X-Lab-Token"] = token;
   const res = await fetch(path, {
-    headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
+    headers,
     ...opts,
   });
   const data = await res.json().catch(() => ({}));
@@ -489,6 +498,13 @@ el("btn-lab-sim").addEventListener("click", () => {
 });
 el("btn-lab-sim-refresh").addEventListener("click", () => {
   labRefreshSim().catch((e) => showError(e.message));
+});
+
+const savedToken = sessionStorage.getItem("slotlab_gate_token") || "";
+if (savedToken) el("lab-token").value = savedToken;
+el("lab-token").addEventListener("change", () => {
+  sessionStorage.setItem("slotlab_gate_token", labToken());
+  loadCatalogs().catch((e) => showError(e.message));
 });
 
 updateLabIds();
