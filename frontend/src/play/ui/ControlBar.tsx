@@ -9,7 +9,9 @@ type Props = {
 }
 
 export function ControlBar({ canSpin, spinning, auto, turbo, onSpin, onToggleAuto, onToggleTurbo }: Props) {
-  const spinLabel = spinning ? 'Стоп' : 'Крутить'
+  // In auto mode keep the Stop face between rounds so the button doesn't flicker to Spin.
+  const showStop = spinning || auto
+  const spinLabel = showStop ? 'Стоп' : 'Крутить'
   return (
     <div className="play-controls">
       <button
@@ -23,14 +25,14 @@ export function ControlBar({ canSpin, spinning, auto, turbo, onSpin, onToggleAut
       </button>
       <button
         type="button"
-        className={`play-spin${spinning ? ' play-spin--busy' : ''}`}
+        className={`play-spin${showStop ? ' play-spin--busy' : ''}`}
         onClick={onSpin}
-        disabled={!canSpin && !spinning}
-        aria-label={spinning ? 'Остановить барабаны' : 'Крутить барабаны'}
+        disabled={!canSpin && !showStop}
+        aria-label={showStop ? 'Остановить' : 'Крутить барабаны'}
         title="Пробел"
       >
         <svg viewBox="0 0 48 48" aria-hidden="true" className="play-spin__icon">
-          {spinning ? (
+          {showStop ? (
             <rect x="15" y="15" width="18" height="18" rx="3" fill="currentColor" />
           ) : (
             <path

@@ -144,8 +144,8 @@ export class SlotStage {
 
   /** Land on server stops with stagger; slam stop via hurry(). */
   async land(stops: [number, number, number]): Promise<void> {
-    const stagger = this.turbo || this.reduced ? 70 : 200
-    const duration = this.turbo || this.reduced ? 260 : 520
+    const stagger = this.turbo || this.reduced ? 110 : 140
+    const duration = this.turbo || this.reduced ? 380 : 400
     await Promise.all(
       this.reels.map((r, i) =>
         r.stopAt(stops[i], { delayMs: i * stagger, durationMs: duration, hurry: () => this.hurried }),
@@ -167,20 +167,20 @@ export class SlotStage {
     if (!p) return
     const scatters = scatterCells(spin.grid, p.symbols)
     if (spin.scatterCount > 0 && (spin.scatterAward > 0 || spin.freeSpinsGrant > 0) && !this.hurried) {
-      await this.fx.scatterPulse(scatters, this.turbo ? 500 : 1000)
+      await this.fx.scatterPulse(scatters, this.turbo ? 700 : 800)
     }
     if (spin.wins.length === 0) return
-    const hold = this.hurried ? 250 : this.turbo ? 600 : 1300
+    const hold = this.hurried ? 250 : this.turbo ? 850 : 950
     await this.wins.show(spin, { holdMs: hold, cycle: opts.cycle, animate: !this.reduced })
   }
 
   async banner(title: string, subtitle: string, holdMs: number): Promise<void> {
-    await this.fx.banner(title, subtitle, this.turbo ? Math.min(holdMs, 700) : holdMs, () => this.hurried)
+    await this.fx.banner(title, subtitle, this.turbo ? Math.min(holdMs, 1000) : holdMs, () => this.hurried)
   }
 
   async bigWin(amount: number, tier: WinTier): Promise<void> {
     const duration = tier === 'epic' ? 4200 : tier === 'mega' ? 3200 : 2300
-    await this.fx.bigWin(amount, tier, this.turbo ? duration / 2 : duration, () => this.hurried)
+    await this.fx.bigWin(amount, tier, this.turbo ? Math.round(duration * 0.65) : duration, () => this.hurried)
   }
 
   setFreeSpins(text: string | null): void {

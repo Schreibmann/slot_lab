@@ -27,8 +27,8 @@ import './play.css'
 type Stops = [number, number, number]
 type Source = CatalogItem['source']
 
-const MIN_SPIN_MS = 900
-const MIN_SPIN_TURBO_MS = 350
+const MIN_SPIN_MS = 700
+const MIN_SPIN_TURBO_MS = 520
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms))
@@ -218,7 +218,7 @@ export default function PlayPage() {
         const spin = round.bonus[i]
         s.setFreeSpins(`БЕСПЛАТНЫЕ ВРАЩЕНИЯ ${i + 1} / ${round.bonus.length} · ${formatVC(fsWin)} VC`)
         s.startSpin()
-        await sleepUnless(turboRef.current ? 250 : 550, () => s.isHurried)
+        await sleepUnless(turboRef.current ? 380 : 420, () => s.isHurried)
         await s.land(spin.stops)
         await s.presentSpin(spin, { cycle: false })
         fsWin += spin.spinPayout
@@ -280,8 +280,8 @@ export default function PlayPage() {
     setSelectedRoundId(round.id)
     setAnnounce(
       round.totalPayout > 0
-        ? `Раунд ${round.roundIndex}: выигрыш ${formatVC(round.totalPayout)} VC${round.bonus.length > 0 ? `, бесплатных вращений ${round.bonus.length}` : ''}.`
-        : `Раунд ${round.roundIndex}: без выигрыша.`,
+        ? `#${round.roundIndex}: выигрыш ${formatVC(round.totalPayout)} VC${round.bonus.length > 0 ? `, FS ×${round.bonus.length}` : ''}`
+        : `#${round.roundIndex}: без выигрыша`,
     )
     void refreshHistory(nextSession.id).catch(() => {})
     setBusyBoth(false)
@@ -290,7 +290,7 @@ export default function PlayPage() {
         setAutoBoth(false)
         setError('Автоигра остановлена: недостаточно средств.')
       } else {
-        window.setTimeout(() => spinRef.current(), turboRef.current ? 120 : 380)
+        window.setTimeout(() => spinRef.current(), turboRef.current ? 220 : 280)
       }
     }
   }, [playOutcome, refreshHistory, setAutoBoth])
@@ -305,9 +305,9 @@ export default function PlayPage() {
       if (!s || busyRef.current) return
       setAutoBoth(false)
       setBusyBoth(true)
-      setAnnounce(`Повтор раунда ${round.roundIndex}.`)
+      setAnnounce(`#${round.roundIndex}: повтор`)
       s.startSpin()
-      await sleepUnless(turboRef.current ? 300 : 600, () => s.isHurried)
+      await sleepUnless(turboRef.current ? 380 : 450, () => s.isHurried)
       await s.land(round.base.stops)
       await playOutcome(s, round, true)
       const last = round.bonus.length > 0 ? round.bonus[round.bonus.length - 1] : round.base
@@ -322,8 +322,13 @@ export default function PlayPage() {
       stageRef.current?.hurry()
       return
     }
+    // Auto idle shows Stop — pressing it cancels auto instead of starting a manual spin.
+    if (autoRef.current) {
+      setAutoBoth(false)
+      return
+    }
     spinRef.current()
-  }, [])
+  }, [setAutoBoth])
 
   useEffect(() => {
     const onKey = (ev: KeyboardEvent) => {
@@ -458,9 +463,10 @@ export default function PlayPage() {
               {error}
             </p>
           )}
-          <p className="play-announce" aria-live="polite">
-            {announce}
-          </p>
+          <div className="play-round-plaque" aria-live="polite">
+            <span className="play-round-plaque__label">Раунд</span>
+            <span className="play-round-plaque__text">{announce}</span>
+          </div>
         </main>
         {session && (
           <StatsPanels
