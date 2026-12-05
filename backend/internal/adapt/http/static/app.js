@@ -57,12 +57,12 @@ function renderGrid(grid) {
 function renderRound(round) {
   renderGrid(round.base.grid);
   const bonus = (round.bonus || [])
-    .map((b, i) => `  FS#${i + 1} payout=${b.spin_payout} scatter=${b.scatter_count} wins=${b.standard_win_count}`)
+    .map((b, i) => `  FS#${i + 1} payout=${b.spin_payout} scatter=${b.scatter_count} wins=${b.standard_win_count} phase=${b.phase}`)
     .join("\n");
   el("round-log").textContent = [
     `stake=${round.paid_stake}  payout=${round.total_payout}  net=${round.net_result}`,
     `balance_after=${round.balance_after}`,
-    `base stops=${JSON.stringify(round.base.stops)} scatter=${round.base.scatter_count} wins=${round.base.standard_win_count} fs_grant=${round.base.free_spins}`,
+    `base stops=${JSON.stringify(round.base.stops)} scatter=${round.base.scatter_count} wins=${round.base.standard_win_count} fs_grant=${round.base.free_spins_grant}`,
     `base payout=${round.base.spin_payout}`,
     bonus ? `bonus:\n${bonus}` : "bonus: none",
   ].join("\n");

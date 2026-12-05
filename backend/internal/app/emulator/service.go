@@ -169,10 +169,10 @@ func (s *Service) Spin(id emulator.SessionID) (emulator.Session, emulator.RoundV
 
 func toRoundView(round mathcore.RoundResult, balance mathcore.Rat, roundIndex int64) emulator.RoundView {
 	return emulator.RoundView{
-		PaidStake:    round.PaidStake.String(),
-		TotalPayout:  round.TotalPayout.String(),
-		NetResult:    round.NetResult.String(),
-		BalanceAfter: balance.String(),
+		PaidStake:    round.PaidStake.Display(4),
+		TotalPayout:  round.TotalPayout.Display(4),
+		NetResult:    round.NetResult.Display(4),
+		BalanceAfter: balance.Display(4),
 		Base:         toSpinView(round.Base, roundIndex),
 		Bonus:        mapSpins(round.BonusSpins, roundIndex),
 	}
@@ -200,7 +200,7 @@ func toSpinView(sp mathcore.SpinResult, roundIndex int64) emulator.SpinView {
 		Grid:         grid,
 		ScatterCount: sp.ScatterCount,
 		StandardWins: len(sp.StandardWins),
-		SpinPayout:   sp.SpinPayout.String(),
+		SpinPayout:   sp.SpinPayout.Display(4),
 		Phase:        sp.Phase,
 		FreeSpins:    sp.FreeSpinsGrant,
 	}
@@ -208,14 +208,14 @@ func toSpinView(sp mathcore.SpinResult, roundIndex int64) emulator.SpinView {
 
 func (s *Service) SessionDTO(sess emulator.Session) map[string]string {
 	return map[string]string{
-		"id":               string(sess.ID),
-		"version_id":       string(sess.ModelVersionID),
-		"status":           string(sess.Status),
-		"balance":          sess.Balance.String(),
-		"stake_per_spin":   sess.StakePerSpin.String(),
-		"mode":             string(sess.Mode),
-		"geometry":         fmt.Sprintf("%dx%d", sess.Geometry.ReelCount, sess.Geometry.VisibleRows),
-		"round_count":      fmt.Sprintf("%d", sess.RoundCount),
-		"definition_hash":  sess.DefinitionHash,
+		"id":              string(sess.ID),
+		"version_id":      string(sess.ModelVersionID),
+		"status":          string(sess.Status),
+		"balance":         sess.Balance.Display(4),
+		"stake_per_spin":  sess.StakePerSpin.Display(4),
+		"mode":            string(sess.Mode),
+		"geometry":        fmt.Sprintf("%dx%d", sess.Geometry.ReelCount, sess.Geometry.VisibleRows),
+		"round_count":     fmt.Sprintf("%d", sess.RoundCount),
+		"definition_hash": sess.DefinitionHash,
 	}
 }
