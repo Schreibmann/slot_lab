@@ -30,7 +30,7 @@ func main() {
 	}
 
 	emu := emulator.NewServiceWithPreviews(mathcore.MustRat(10000, 1), entries, []emulator.PreviewEntry{preview})
-	handler := httpapi.NewServer(emu)
+	handler := httpapi.NewServer(emu, auth)
 
 	log.Printf("SLOT LAB listening on http://%s", *addr)
 	log.Printf("open the URL in a browser; API health: http://%s/api/health", *addr)

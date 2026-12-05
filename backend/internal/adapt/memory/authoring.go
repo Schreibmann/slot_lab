@@ -50,6 +50,16 @@ func (s *AuthoringStore) GetModel(id authoring.ModelID) (authoring.MathModel, er
 	return m, nil
 }
 
+func (s *AuthoringStore) ListModels() ([]authoring.MathModel, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]authoring.MathModel, 0, len(s.models))
+	for _, m := range s.models {
+		out = append(out, m)
+	}
+	return out, nil
+}
+
 func (s *AuthoringStore) CreateDraft(d authoring.Draft) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -84,6 +94,18 @@ func (s *AuthoringStore) UpdateDraft(d authoring.Draft, expectedRevision int64) 
 	return nil
 }
 
+func (s *AuthoringStore) ListDraftsByModel(modelID authoring.ModelID) ([]authoring.Draft, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]authoring.Draft, 0)
+	for _, d := range s.drafts {
+		if d.ModelID == modelID {
+			out = append(out, d)
+		}
+	}
+	return out, nil
+}
+
 func (s *AuthoringStore) CreateSnapshot(snap authoring.Snapshot) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -102,6 +124,18 @@ func (s *AuthoringStore) GetSnapshot(id authoring.SnapshotID) (authoring.Snapsho
 		return authoring.Snapshot{}, authoring.ErrNotFound
 	}
 	return snap, nil
+}
+
+func (s *AuthoringStore) ListSnapshotsByDraft(draftID authoring.DraftID) ([]authoring.Snapshot, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]authoring.Snapshot, 0)
+	for _, snap := range s.snapshots {
+		if snap.DraftID == draftID {
+			out = append(out, snap)
+		}
+	}
+	return out, nil
 }
 
 func (s *AuthoringStore) CreateValidation(v authoring.ValidationReport) error {
@@ -124,6 +158,18 @@ func (s *AuthoringStore) GetValidation(id authoring.ValidationID) (authoring.Val
 	return v, nil
 }
 
+func (s *AuthoringStore) ListValidationsBySnapshot(snapshotID authoring.SnapshotID) ([]authoring.ValidationReport, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]authoring.ValidationReport, 0)
+	for _, v := range s.validations {
+		if v.SnapshotID == snapshotID {
+			out = append(out, v)
+		}
+	}
+	return out, nil
+}
+
 func (s *AuthoringStore) CreateVersion(v authoring.ModelVersion) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -142,6 +188,18 @@ func (s *AuthoringStore) GetVersion(id authoring.VersionID) (authoring.ModelVers
 		return authoring.ModelVersion{}, authoring.ErrNotFound
 	}
 	return v, nil
+}
+
+func (s *AuthoringStore) ListVersionsByModel(modelID authoring.ModelID) ([]authoring.ModelVersion, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]authoring.ModelVersion, 0)
+	for _, v := range s.versions {
+		if v.ModelID == modelID {
+			out = append(out, v)
+		}
+	}
+	return out, nil
 }
 
 func (s *AuthoringStore) CreatePublication(p authoring.Publication) error {
@@ -172,4 +230,14 @@ func (s *AuthoringStore) UpdatePublication(p authoring.Publication) error {
 	}
 	s.publications[p.ID] = p
 	return nil
+}
+
+func (s *AuthoringStore) ListPublications() ([]authoring.Publication, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]authoring.Publication, 0, len(s.publications))
+	for _, p := range s.publications {
+		out = append(out, p)
+	}
+	return out, nil
 }

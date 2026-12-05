@@ -228,3 +228,107 @@ func (s *Service) CloneDraft(sourceDraftID authoring.DraftID) (authoring.Draft, 
 	}
 	return clone, nil
 }
+
+func (s *Service) GetModel(id authoring.ModelID) (authoring.MathModel, error) {
+	return s.store.GetModel(id)
+}
+
+func (s *Service) ListModels() ([]authoring.MathModel, error) {
+	return s.store.ListModels()
+}
+
+func (s *Service) GetDraft(id authoring.DraftID) (authoring.Draft, error) {
+	return s.store.GetDraft(id)
+}
+
+func (s *Service) ListDraftsByModel(modelID authoring.ModelID) ([]authoring.Draft, error) {
+	return s.store.ListDraftsByModel(modelID)
+}
+
+func (s *Service) GetSnapshot(id authoring.SnapshotID) (authoring.Snapshot, error) {
+	return s.store.GetSnapshot(id)
+}
+
+func (s *Service) ListSnapshotsByDraft(draftID authoring.DraftID) ([]authoring.Snapshot, error) {
+	return s.store.ListSnapshotsByDraft(draftID)
+}
+
+func (s *Service) GetValidation(id authoring.ValidationID) (authoring.ValidationReport, error) {
+	return s.store.GetValidation(id)
+}
+
+func (s *Service) ListValidationsBySnapshot(snapshotID authoring.SnapshotID) ([]authoring.ValidationReport, error) {
+	return s.store.ListValidationsBySnapshot(snapshotID)
+}
+
+func (s *Service) LatestValidation(snapshotID authoring.SnapshotID) (authoring.ValidationReport, error) {
+	items, err := s.store.ListValidationsBySnapshot(snapshotID)
+	if err != nil {
+		return authoring.ValidationReport{}, err
+	}
+	if len(items) == 0 {
+		return authoring.ValidationReport{}, authoring.ErrNotFound
+	}
+	latest := items[0]
+	for _, v := range items[1:] {
+		if v.CreatedAt.After(latest.CreatedAt) {
+			latest = v
+		}
+	}
+	return latest, nil
+}
+
+func (s *Service) GetVersion(id authoring.VersionID) (authoring.ModelVersion, error) {
+	return s.store.GetVersion(id)
+}
+
+func (s *Service) ListVersionsByModel(modelID authoring.ModelID) ([]authoring.ModelVersion, error) {
+	return s.store.ListVersionsByModel(modelID)
+}
+
+func (s *Service) GetPublication(id authoring.PublicationID) (authoring.Publication, error) {
+	return s.store.GetPublication(id)
+}
+
+func (s *Service) ListPublications() ([]authoring.Publication, error) {
+	return s.store.ListPublications()
+}
+
+// ResolvedSnapshot is a validated unpublished snapshot ready for PREVIEW sessions.
+type ResolvedSnapshot struct {
+	Snapshot   authoring.Snapshot
+	Validation authoring.ValidationReport
+	Definition mathcore.ModelDefinition
+	Label      string
+}
+
+func (s *Service) ResolveValidatedSnapshot(snapshotID authoring.SnapshotID) (ResolvedSnapshot, error) {
+	snap, err := s.store.GetSnapshot(snapshotID)
+	if err != nil {
+		return ResolvedSnapshot{}, err
+	}
+	report, err := s.LatestValidation(snapshotID)
+	if err != nil {
+		return ResolvedSnapshot{}, authoring.ErrValidationFailed
+	}
+	if report.Status != authoring.ValidationPassed || report.ContentHash != snap.ContentHash {
+		return ResolvedSnapshot{}, authoring.ErrValidationFailed
+	}
+	def, err := DecodeModelDefinition(snap.Definition)
+	if err != nil {
+		return ResolvedSnapshot{}, authoring.ErrValidationFailed
+	}
+	if err := def.Validate(); err != nil {
+		return ResolvedSnapshot{}, authoring.ErrValidationFailed
+	}
+	label := fmt.Sprintf("PREVIEW · snapshot %s rev %d", snap.ID, snap.Revision)
+	if draft, err := s.store.GetDraft(snap.DraftID); err == nil && draft.Name != "" {
+		label = "PREVIEW · " + draft.Name
+	}
+	return ResolvedSnapshot{
+		Snapshot:   snap,
+		Validation: report,
+		Definition: def,
+		Label:      label,
+	}, nil
+}

@@ -105,6 +105,24 @@ func (s *Service) ListPreviews() []PreviewEntry {
 	return out
 }
 
+// RegisterPreview upserts an unpublished validated snapshot into the preview catalog.
+func (s *Service) RegisterPreview(entry PreviewEntry) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, exists := s.bySnap[entry.SnapshotID]; exists {
+		for i := range s.previews {
+			if s.previews[i].SnapshotID == entry.SnapshotID {
+				s.previews[i] = entry
+				break
+			}
+		}
+		s.bySnap[entry.SnapshotID] = entry
+		return
+	}
+	s.previews = append(s.previews, entry)
+	s.bySnap[entry.SnapshotID] = entry
+}
+
 func (s *Service) CreateSession(versionID authoring.VersionID) (emulator.Session, []emulator.LedgerEntry, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
