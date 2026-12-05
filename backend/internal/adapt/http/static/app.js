@@ -1,0 +1,114 @@
+const el = (id) => document.getElementById(id);
+
+let sessionId = null;
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
+    ...opts,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || res.statusText);
+  }
+  return data;
+}
+
+function showError(msg) {
+  const box = el("error");
+  if (!msg) {
+    box.hidden = true;
+    box.textContent = "";
+    return;
+  }
+  box.hidden = false;
+  box.textContent = msg;
+}
+
+function renderSession(session) {
+  el("balance").textContent = session.balance + " VC";
+  el("stake").textContent = session.stake_per_spin + " VC";
+  el("rounds").textContent = session.round_count;
+  el("session-id").textContent = session.id;
+  sessionId = session.id;
+  el("btn-spin").disabled = false;
+}
+
+function renderGrid(grid) {
+  const root = el("reels");
+  root.innerHTML = "";
+  if (!grid || !grid.length) return;
+  for (let r = 0; r < grid.length; r++) {
+    const reel = document.createElement("div");
+    reel.className = "reel";
+    for (let y = 0; y < grid[r].length; y++) {
+      const cell = document.createElement("div");
+      const sym = grid[r][y];
+      cell.className = "cell";
+      if (sym === "SCATTER") cell.classList.add("scatter");
+      if (sym === "WILD") cell.classList.add("wild");
+      cell.textContent = sym;
+      reel.appendChild(cell);
+    }
+    root.appendChild(reel);
+  }
+}
+
+function renderRound(round) {
+  renderGrid(round.base.grid);
+  const bonus = (round.bonus || [])
+    .map((b, i) => `  FS#${i + 1} payout=${b.spin_payout} scatter=${b.scatter_count} wins=${b.standard_win_count}`)
+    .join("\n");
+  el("round-log").textContent = [
+    `stake=${round.paid_stake}  payout=${round.total_payout}  net=${round.net_result}`,
+    `balance_after=${round.balance_after}`,
+    `base stops=${JSON.stringify(round.base.stops)} scatter=${round.base.scatter_count} wins=${round.base.standard_win_count} fs_grant=${round.base.free_spins}`,
+    `base payout=${round.base.spin_payout}`,
+    bonus ? `bonus:\n${bonus}` : "bonus: none",
+  ].join("\n");
+}
+
+async function loadCatalog() {
+  const data = await api("/api/v1/catalog");
+  const select = el("catalog");
+  select.innerHTML = "";
+  for (const item of data.items || []) {
+    const opt = document.createElement("option");
+    opt.value = item.version_id;
+    opt.textContent = `${item.label} (${item.mode})`;
+    select.appendChild(opt);
+  }
+}
+
+async function newSession() {
+  showError("");
+  const version_id = el("catalog").value;
+  const session = await api("/api/v1/sessions", {
+    method: "POST",
+    body: JSON.stringify({ version_id }),
+  });
+  renderSession(session);
+  el("reels").innerHTML = "";
+  el("round-log").textContent = "Сессия создана. Нажмите Spin.";
+}
+
+async function spin() {
+  showError("");
+  if (!sessionId) return;
+  try {
+    const data = await api(`/api/v1/sessions/${sessionId}/spins`, { method: "POST", body: "{}" });
+    renderSession(data.session);
+    renderRound(data.round);
+  } catch (err) {
+    showError(err.message);
+  }
+}
+
+el("btn-session").addEventListener("click", () => {
+  newSession().catch((e) => showError(e.message));
+});
+el("btn-spin").addEventListener("click", () => {
+  spin().catch((e) => showError(e.message));
+});
+
+loadCatalog().catch((e) => showError(e.message));

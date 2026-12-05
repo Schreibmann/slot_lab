@@ -1,0 +1,140 @@
+:root {
+  --bg: #12141a;
+  --panel: #1c212b;
+  --text: #e8ecf4;
+  --muted: #9aa3b5;
+  --accent: #3d9cf0;
+  --win: #3ecf8e;
+  --err: #ff6b6b;
+  --cell: #0e1117;
+  --line: #2a3140;
+  font-family: "Segoe UI", "IBM Plex Sans", system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  color: var(--text);
+  background:
+    radial-gradient(1200px 600px at 10% -10%, #1a2a44 0%, transparent 55%),
+    radial-gradient(900px 500px at 90% 0%, #1b2830 0%, transparent 50%),
+    var(--bg);
+}
+
+main {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 3rem;
+}
+
+.brand {
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-size: 0.8rem;
+  margin: 0 0 0.5rem;
+}
+
+h1 { margin: 0 0 0.4rem; font-size: 2rem; }
+.lead { color: var(--muted); margin: 0 0 1.5rem; }
+
+.controls, .hud, .log, .reels {
+  background: color-mix(in srgb, var(--panel) 92%, black);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  flex: 1;
+  min-width: 220px;
+}
+
+select, button {
+  font: inherit;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  padding: 0.65rem 0.9rem;
+  background: var(--cell);
+  color: var(--text);
+}
+
+button {
+  cursor: pointer;
+  background: var(--accent);
+  border-color: transparent;
+  color: #041018;
+  font-weight: 600;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.hud {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.75rem;
+}
+
+.hud span { display: block; color: var(--muted); font-size: 0.8rem; }
+.hud strong, .hud code { font-size: 1.05rem; }
+
+.reels {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6rem;
+}
+
+.reel {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.cell {
+  background: var(--cell);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  min-height: 3.2rem;
+  display: grid;
+  place-items: center;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.cell.scatter { color: #ffd166; }
+.cell.wild { color: var(--win); }
+
+.log h2 { margin: 0 0 0.6rem; font-size: 1rem; color: var(--muted); font-weight: 600; }
+pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.error {
+  color: var(--err);
+  background: color-mix(in srgb, var(--err) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--err) 40%, transparent);
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+}
