@@ -1,15 +1,13 @@
 import { BlurFilter, Container, Graphics, Sprite } from 'pixi.js'
-import { mod } from '../presentation'
+import { landingTarget, mod } from '../presentation'
 import type { SymbolAtlas } from './SymbolAtlas'
 import { ease, type TweenRunner } from './tween'
 
 type ReelState = 'idle' | 'windup' | 'spinning' | 'stopping'
 
-/** outBack derivative at t=0: used to match the landing tween to the current speed. */
-const OUT_BACK_START_SLOPE = 4.25
-
 export type StopOptions = {
   delayMs: number
+  /** Preferred deceleration time; coasting to the real stop index may take longer. */
   durationMs: number
   hurry: () => boolean
 }
@@ -24,8 +22,9 @@ export class ReelView extends Container {
   private velocity = 0
   private state: ReelState = 'idle'
   private windupDone: Promise<void> = Promise.resolve()
-  maxVelocity = 24
-  acceleration = 110
+  /** Cells per second at full spin — kept moderate so symbols stay readable. */
+  maxVelocity = 13
+  acceleration = 48
   motionBlur = true
   private atlas: SymbolAtlas
   private readonly rows: number
@@ -92,6 +91,10 @@ export class ReelView extends Container {
     })()
   }
 
+  /**
+   * Stop on the server stop index without teleporting the strip.
+   * Coasts along the real strip until the stop is close enough, then decelerates.
+   */
   async stopAt(stop: number, opts: StopOptions): Promise<void> {
     await this.waitOrHurry(opts.delayMs, opts.hurry)
     await this.windupDone
@@ -99,27 +102,63 @@ export class ReelView extends Container {
       this.setStop(stop)
       return
     }
+
     const n = this.strip.length
-    const hurried = opts.hurry()
-    const duration = hurried ? Math.min(opts.durationMs, 220) : opts.durationMs
-    const speed = Math.max(this.velocity, 8)
-    const travel = Math.max(this.rows + 1, Math.ceil((speed * duration) / 1000 / OUT_BACK_START_SLOPE))
-    const frac = this.pos - Math.floor(this.pos)
-    const target = mod(stop, n) + n
-    // Re-seat the strip while blurred so the landing distance stays short.
-    this.pos = target + travel + frac
+    const stopIdx = mod(stop, n)
+    const speed0 = Math.max(this.velocity, 3)
     this.state = 'stopping'
+
+    // Distance needed for a smooth stop that starts at the current speed (linear decel: d = v·T/2).
+    const preferMs = Math.max(280, opts.durationMs)
+    const decelDist = Math.max(this.rows + 2, (speed0 * preferMs) / 1000 / 2)
+
+    // Nearest valid landing at least decelDist ahead on the real strip — never re-seat/teleport.
+    let target = landingTarget(this.pos, stopIdx, n, decelDist)
+    let distance = this.pos - target
+
+    // Coast at constant speed until only the deceleration distance remains.
+    const coastDist = Math.max(0, distance - decelDist)
+    if (coastDist > 0 && !opts.hurry()) {
+      const coastMs = (coastDist / speed0) * 1000
+      const coastFrom = this.pos
+      const coast = this.runner.tween(
+        coastMs,
+        (k) => {
+          if (opts.hurry()) coast.cancel()
+          // Do not wrap mid-tween — wrapping would fight the lerp and look like a jump.
+          this.pos = coastFrom - coastDist * k
+          this.velocity = speed0
+          this.applyBlur(speed0)
+          this.render()
+        },
+        ease.linear,
+      )
+      await coast.done
+    }
+
+    // Final landing from wherever we are now — still on the continuous strip.
+    const hurried = opts.hurry()
+    target = landingTarget(this.pos, stopIdx, n, hurried ? 0.5 : Math.min(decelDist, this.rows + 1))
     const from = this.pos
-    const blurFrom = this.velocity
+    const d = Math.max(0.05, from - target)
+    // outBack start slope ≈ 4.25; duration chosen so initial speed matches coast speed.
+    // outCubic start slope = 3 (used when hurrying — no overshoot).
+    const naturalMs = hurried ? (3000 * d) / speed0 : (4250 * d) / speed0
+    const duration = hurried ? Math.min(Math.max(naturalMs, 120), 280) : Math.max(320, naturalMs)
+    const blurFrom = Math.max(this.velocity, speed0)
+
     await this.runner.tween(
       duration,
       (k) => {
-        this.pos = from + (target - from) * k
-        this.applyBlur(blurFrom * Math.max(0, 1 - k * 1.6))
+        const e = hurried ? ease.outCubic(k) : ease.outBack(k)
+        this.pos = from + (target - from) * e
+        this.velocity = blurFrom * Math.max(0, 1 - k)
+        this.applyBlur(blurFrom * Math.max(0, 1 - k * 1.25))
         this.render()
       },
-      ease.outBack,
+      ease.linear,
     ).done
+
     this.setStop(stop)
   }
 
@@ -128,7 +167,7 @@ export class ReelView extends Container {
     const dt = dtMs / 1000
     this.velocity = Math.min(this.maxVelocity, this.velocity + this.acceleration * dt)
     this.pos -= this.velocity * dt
-    if (this.pos < -this.strip.length * 4) this.pos += this.strip.length * 8
+    this.normalizePos()
     this.applyBlur(this.velocity)
     this.render()
   }
@@ -145,6 +184,14 @@ export class ReelView extends Container {
     }
   }
 
+  /** Keep pos bounded without changing which symbols are visible (add/remove full strip loops). */
+  private normalizePos(): void {
+    const n = this.strip.length
+    if (n <= 0) return
+    if (this.pos < -n * 4) this.pos += n * 8
+    if (this.pos > n * 4) this.pos -= n * 8
+  }
+
   private async waitOrHurry(ms: number, hurry: () => boolean): Promise<void> {
     if (ms <= 0 || hurry()) return
     const handle = this.runner.tween(ms, () => {
@@ -154,8 +201,9 @@ export class ReelView extends Container {
   }
 
   private applyBlur(velocity: number): void {
-    const strength = this.motionBlur ? Math.min(14, velocity * 0.55) : 0
-    if (strength < 0.5) {
+    // Mild blur only — heavy blur hides the strip and makes landings look like a redraw.
+    const strength = this.motionBlur ? Math.min(5, velocity * 0.32) : 0
+    if (strength < 0.4) {
       if (this.layer.filters) this.layer.filters = null
       return
     }
