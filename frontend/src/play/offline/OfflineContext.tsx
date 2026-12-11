@@ -2,8 +2,10 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { probeServer } from './connectivity'
 import { LocalEmulator } from './localEmulator'
 
+const POLL_MS = 4000
+
 type OfflineContextValue = {
-  /** True once the connectivity probe finished. */
+  /** True once the first connectivity probe finished. */
   ready: boolean
   /** True when the lab API is unreachable — emulator-only shell. */
   offline: boolean
@@ -19,14 +21,22 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false
-    probeServer().then((ok) => {
-      if (!cancelled) {
-        setOffline(!ok)
-        setReady(true)
-      }
-    })
+    let timer = 0
+
+    const tick = async () => {
+      const ok = await probeServer()
+      if (cancelled) return
+      setOffline(!ok)
+      setReady(true)
+      timer = window.setTimeout(() => {
+        void tick()
+      }, POLL_MS)
+    }
+
+    void tick()
     return () => {
       cancelled = true
+      window.clearTimeout(timer)
     }
   }, [])
 

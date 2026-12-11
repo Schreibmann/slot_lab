@@ -147,6 +147,10 @@ export default function PlayPage() {
   }, [gate, offline])
 
   useEffect(() => {
+    if (offline) setTurbo(false)
+  }, [offline])
+
+  useEffect(() => {
     stage?.setTurbo(turbo)
   }, [stage, turbo])
 
@@ -155,8 +159,13 @@ export default function PlayPage() {
   }, [stage, reducedMotion])
 
   useEffect(() => {
+    stage?.setCompact(offline)
+  }, [stage, offline])
+
+  useEffect(() => {
     if (!stage || !presentation) return
     let cancelled = false
+    stage.setCompact(offline)
     stage
       .setPresentation(presentation, stopsRef.current)
       .then(() => {
@@ -168,7 +177,7 @@ export default function PlayPage() {
     return () => {
       cancelled = true
     }
-  }, [stage, presentation])
+  }, [stage, presentation, offline])
 
   const refreshHistory = useCallback(
     async (sessionId: string) => {
@@ -287,7 +296,8 @@ export default function PlayPage() {
     setLastWin(0)
     setShownBalance(sess.balance - sess.stakePerSpin)
     s.startSpin()
-    const minSpin = sleepUnless(turboRef.current ? MIN_SPIN_TURBO_MS : MIN_SPIN_MS, () => s.isHurried)
+    const minSpinMs = offlineRef.current || turboRef.current ? MIN_SPIN_TURBO_MS : MIN_SPIN_MS
+    const minSpin = sleepUnless(minSpinMs, () => s.isHurried)
     const key = idempotencyKey()
     let round: RoundData
     let nextSession: SessionInfo
@@ -408,8 +418,12 @@ export default function PlayPage() {
     <div className={`play-shell${offline ? ' play-shell--offline' : ''}`}>
       <header className="play-header">
         <div>
-          <p className="brand">SLOT LAB</p>
-          <h1>Эмулятор</h1>
+          {!offline && (
+            <>
+              <p className="brand">SLOT LAB</p>
+              <h1>Эмулятор</h1>
+            </>
+          )}
           <p className="lead">
             {offline
               ? 'Офлайн: результат считает локальная модель 3×5 — сервер недоступен.'
@@ -430,7 +444,7 @@ export default function PlayPage() {
               {published.length > 0 && (
                 <optgroup label={offline ? 'Локальные 3×5' : 'Опубликованные'}>
                   {published.map((c) => (
-                    <option key={c.id} value={itemKey(c.source, c.id)}>
+                    <option key={c.id} value={itemKey(c.source, c.id)} title={`${c.label} · ${c.geometry}`}>
                       {c.label} · {c.geometry}
                     </option>
                   ))}
@@ -439,7 +453,7 @@ export default function PlayPage() {
               {!offline && previews.length > 0 && (
                 <optgroup label="Preview из конструктора">
                   {previews.map((c) => (
-                    <option key={c.id} value={itemKey(c.source, c.id)}>
+                    <option key={c.id} value={itemKey(c.source, c.id)} title={`${c.label} · ${c.geometry}`}>
                       {c.label} · {c.geometry}
                     </option>
                   ))}
@@ -484,7 +498,7 @@ export default function PlayPage() {
 
       <div className={`play-layout${session ? '' : ' play-layout--solo'}`}>
         <main className="play-main">
-          <div className="play-stage-wrap">
+          <div className={`play-stage-wrap${offline ? ' play-stage-wrap--compact' : ''}`}>
             <div
               className="play-stage"
               ref={hostRef}
@@ -514,6 +528,7 @@ export default function PlayPage() {
             spinning={busy}
             auto={auto}
             turbo={turbo}
+            compact={offline}
             onSpin={onSpinButton}
             onToggleAuto={toggleAuto}
             onToggleTurbo={() => setTurbo((t) => !t)}

@@ -11,7 +11,7 @@
 
 .play-offline-badge {
   display: inline-block;
-  margin-top: 0.45rem;
+  margin-top: 0.9rem;
   padding: 0.2rem 0.55rem;
   border-radius: 6px;
   border: 1px solid var(--gold);
@@ -63,16 +63,34 @@
   gap: 0.3rem;
   font-size: 0.85rem;
   color: var(--muted);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .play-model select {
+  box-sizing: border-box;
   min-width: 240px;
-  padding: 0.5rem 0.6rem;
+  max-width: 100%;
+  width: 100%;
+  padding: 0.5rem 2.25rem 0.5rem 0.6rem;
   border-radius: 8px;
   border: 1px solid var(--line);
-  background: var(--cell);
+  background-color: var(--cell);
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 1.05rem) 55%,
+    calc(100% - 0.7rem) 55%;
+  background-size:
+    6px 6px,
+    6px 6px;
+  background-repeat: no-repeat;
   color: var(--text);
   font: inherit;
+  appearance: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .play-start {
@@ -118,6 +136,20 @@
   border: 1px solid var(--line);
   box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.6);
   overflow: hidden;
+}
+
+/* Offline: drop the outer cabinet chrome — only the gold Pixi frame remains. */
+.play-stage-wrap--compact {
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  overflow: hidden;
+}
+
+.play-stage-wrap--compact .play-stage {
+  height: auto;
+  min-height: 0;
 }
 
 .play-stage {
@@ -202,6 +234,7 @@
   justify-content: center;
   align-items: center;
   gap: 1.5rem;
+  background: var(--bg);
 }
 
 .play-spin {
@@ -252,6 +285,22 @@
 .play-spin__icon {
   width: 38px;
   height: 38px;
+}
+
+.play-controls--compact {
+  gap: 1rem;
+  width: 100%;
+}
+
+.play-spin--wide {
+  width: auto;
+  min-width: 0;
+  height: 52px;
+  flex: 1 1 auto;
+  border-radius: 12px;
+  flex-direction: row;
+  letter-spacing: 0.1em;
+  font-size: 0.95rem;
 }
 
 .play-switch {
@@ -593,7 +642,7 @@
     font-size: 1.05rem;
   }
 
-  .play-spin {
+  .play-spin:not(.play-spin--wide) {
     width: 92px;
     height: 92px;
     min-width: 44px;
@@ -603,13 +652,61 @@
   .play-controls {
     gap: 0.8rem;
     position: sticky;
-    bottom: max(0.5rem, env(safe-area-inset-bottom));
+    bottom: 0;
     z-index: 2;
+    padding: 0;
+    margin: 0;
+    background: var(--bg);
   }
 
   .play-switch {
     min-width: 64px;
     min-height: 44px;
+  }
+
+  /* Offline phone: model select + start button span the row. */
+  .play-shell--offline .play-header__tools {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .play-shell--offline .play-model,
+  .play-shell--offline .play-start {
+    width: 100%;
+  }
+
+  .play-shell--offline .play-start {
+    justify-self: stretch;
+  }
+
+  .play-shell--offline {
+    padding-left: max(0.75rem, env(safe-area-inset-left));
+    padding-right: max(0.75rem, env(safe-area-inset-right));
+  }
+
+  .play-shell--offline .play-stage-wrap--compact {
+    margin-bottom: 0.15rem;
+  }
+
+  .play-shell--offline .play-stage {
+    height: auto;
+    min-height: 0;
+    max-height: none;
+  }
+
+  .play-shell--offline .play-controls--compact {
+    gap: 0.75rem;
+  }
+
+  .play-shell--offline .play-spin--wide {
+    width: 100%;
+    flex: 1 1 100%;
+    min-height: 48px;
+    height: 48px;
+  }
+
+  .play-shell--offline .play-switch {
+    align-self: stretch;
   }
 }
 
@@ -619,9 +716,15 @@
     min-height: 240px;
   }
 
-  .play-spin {
+  .play-spin:not(.play-spin--wide) {
     width: 84px;
     height: 84px;
+  }
+
+  .play-shell--offline .play-stage {
+    height: auto;
+    min-height: 0;
+    max-height: none;
   }
 }
 
