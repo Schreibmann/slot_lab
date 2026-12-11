@@ -10,8 +10,9 @@
 
 - **Конструктор модели (`/builder/`)** — визуальный UI на русском без JSON: шаблон → барабаны/линии/выплаты → проверка → шансы → публикация → играть
 - **Math Lab API** — черновики, snapshot, валидация, версии, публикация
-- **Общее математическое ядро** — одна реализация для игры, exact analysis и симуляций
-- **Графический эмулятор (`/play/`)** — анимированные барабаны на PixiJS (WebGL), линии/пути выигрышей, бесплатные вращения, крупные выигрыши; результат каждого спина считает сервер (ledger VC, idempotent spins)
+- **Общее математическое ядро (Go)** — одна серверная реализация для игры, exact analysis и симуляций
+- **Графический эмулятор (`/play/`)** — анимированные барабаны на PixiJS (WebGL), линии/пути выигрышей, бесплатные вращения, крупные выигрыши; при доступном API результат считает сервер (ledger VC, idempotent spins)
+- **Офлайн-эмулятор** — если API недоступен: локальная TS-модель 3×5 (`frontend/src/mathcore`), только UI `/play` (без конструктора и Math Lab)
 - **Эксперименты** — durable jobs, детерминированный Philox RNG, воспроизводимость
 - Геометрии **3×5** и **3×3**, режимы **Paylines** и **All Ways**
 
@@ -20,7 +21,7 @@
 | Слой | Технология |
 |---|---|
 | Backend / ядро | Go (модульный монолит) |
-| Frontend | React + Vite: эмулятор `/play/` (PixiJS 8, SVG-символы из кода) и Model Builder `/builder/`; старый static Math Lab на `/lab/` |
+| Frontend | React + Vite: эмулятор `/play/` (PixiJS 8), offline TS mathcore 3×5, Model Builder `/builder/`; static Math Lab на `/lab/` |
 | БД | PostgreSQL (pgx runtime; fallback memory+file) |
 | Деплой v1 | Один узел, workers в том же процессе |
 | Доступ v1 | Private lab (localhost / gate token) |
@@ -32,9 +33,13 @@ slot_lab/
 ├── backend/                 # Go-модуль slotlab
 │   ├── cmd/slotlab/         # HTTP-сервер + UI
 │   └── internal/
-│       ├── mathcore/        # математическое ядро
+│       ├── mathcore/        # авторитетное математическое ядро
 │       ├── app/             # use cases (authoring, emulator)
 │       └── adapt/http/      # API + static UI
+├── frontend/
+│   ├── src/mathcore/        # TS play-path зеркало 3×5 (офлайн)
+│   ├── src/play/            # Pixi-эмулятор + offline/
+│   └── dist/                # сборка, раздаётся Go
 ├── docs/
 │   ├── specs/               # нормативные контракты продукта (EN)
 │   └── superpowers/         # system design и implementation plans
@@ -61,10 +66,18 @@ go run ./cmd/slotlab -addr 127.0.0.1:8080 -data-dir data -database-url "postgres
 | URL | Что открывается |
 |---|---|
 | http://127.0.0.1:8080/play/ | Графический эмулятор (`/` перенаправляет сюда); deep-link `?version=` / `?snapshot=` |
-| http://127.0.0.1:8080/builder/ | Конструктор модели |
-| http://127.0.0.1:8080/lab/ | Старый static Math Lab (текстовый эмулятор, отчёты) |
+| http://127.0.0.1:8080/builder/ | Конструктор модели (только при доступном API) |
+| http://127.0.0.1:8080/lab/ | Старый static Math Lab (текстовый эмулятор, отчёты; только online) |
 
 Сборка и тесты фронтенда: `cd frontend && npm run build && npm test` (артефакт `frontend/dist` раздаётся Go-сервером).
+
+Без запущенного backend можно открыть только фронтенд (`cd frontend && npm run dev`): SPA перейдёт в офлайн-режим — локальные профили Reference 3×5 Paylines / All Ways, спины через `frontend/src/mathcore`.
+
+### Vercel (только frontend)
+
+По пушу в `main` (изменения в `frontend/**`) GitHub Actions деплоит SPA на Vercel: [`.github/workflows/deploy-frontend-vercel.yml`](.github/workflows/deploy-frontend-vercel.yml). Backend на Vercel не выкладывается; на хостинге эмулятор работает в офлайн-режиме.
+
+Одноразово: создать Vercel-проект с **Root Directory = `frontend`**, добавить секреты репозитория `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`. Подробности — [`docs/specs/17_FRONTEND_VERCEL_DEPLOY.md`](docs/specs/17_FRONTEND_VERCEL_DEPLOY.md).
 
 Управление в эмуляторе: «Крутить» или пробел; повторное нажатие (или клик по барабанам) — быстрая остановка; «Авто» — автоигра до остановки или нехватки баланса; «Турбо» — короткие анимации. При `prefers-reduced-motion` анимации укорачиваются, без размытия и частиц.
 
@@ -103,7 +116,9 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 |---|---|
 | [docs/specs/ARCHITECTURE_CONCEPT.md](docs/specs/ARCHITECTURE_CONCEPT.md) | Архитектурная концепция |
 | [docs/specs/DOMAIN_MODEL.md](docs/specs/DOMAIN_MODEL.md) | Предметная модель |
-| [docs/specs/15_ARCHITECTURE_DECISION_LOG.md](docs/specs/15_ARCHITECTURE_DECISION_LOG.md) | Журнал ADR |
+| [docs/specs/15_ARCHITECTURE_DECISION_LOG.md](docs/specs/15_ARCHITECTURE_DECISION_LOG.md) | Журнал ADR (вкл. ADR-024 offline TS math) |
+| [docs/specs/16_FRONTEND_OFFLINE_MATHCORE.md](docs/specs/16_FRONTEND_OFFLINE_MATHCORE.md) | Офлайн TS mathcore 3×5 + emulator-only shell |
+| [docs/specs/17_FRONTEND_VERCEL_DEPLOY.md](docs/specs/17_FRONTEND_VERCEL_DEPLOY.md) | Деплой только frontend на Vercel (push в `main`) |
 | [docs/superpowers/specs/2026-12-04-slot-lab-system-design.md](docs/superpowers/specs/2026-12-04-slot-lab-system-design.md) | System design v1 |
 | [docs/superpowers/specs/2026-12-05-nontech-model-builder-design.md](docs/superpowers/specs/2026-12-05-nontech-model-builder-design.md) | Визуальный Model Builder без JSON |
 | [docs/superpowers/plans/2026-12-05-mathcore-phase1.md](docs/superpowers/plans/2026-12-05-mathcore-phase1.md) | План Phase 1 (mathcore) |
@@ -114,11 +129,12 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 
 ## Принципы
 
-1. Сервер — единственный источник истины для исходов и баланса VC.
-2. Одно Mathematical Core для игры, анализа и симуляции.
-3. Опубликованные версии моделей неизменяемы; сессия закрепляет точную версию.
-4. Выплаты и RTP — точная рациональная арифметика (`math/big.Rat`), без binary float на критичном пути.
+1. При доступном API сервер — единственный источник истины для исходов и баланса VC.
+2. Авторитетное Mathematical Core — Go (`internal/mathcore`) для игры, анализа и симуляции; TS-зеркало только для офлайн play-path 3×5 (ADR-024).
+3. Опубликованные версии моделей неизменяемы; серверная сессия закрепляет точную версию.
+4. Выплаты и RTP — точная рациональная арифметика (`math/big.Rat` / bigint Rat), без binary float на критичном пути.
 5. Вероятности не адаптируются под баланс, историю или поведение игрока.
+6. В офлайне UI — только эмулятор; конструктор и лаборатория скрыты.
 
 ## Статус и roadmap
 
@@ -209,6 +225,8 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 - [x] Math Lab panels / сравнение отчётов (static UI + compare API)
 - [x] Emulator UI (static) + deep-link `?snapshot=` / `?version=` из Builder
 - [x] Графический эмулятор `/play/` (PixiJS + React): анимация барабанов, линии/пути, FS, крупные выигрыши, автоспин, турбо, повтор раунда
+- [x] Offline TS mathcore 3×5 + LocalEmulator (`frontend/src/mathcore`, ADR-024); offline shell без Builder/Lab
+- [x] Mobile adaptive `/play` + Pixi perf (DPR/blur/resize/visibility)
 - [x] Export/import декларативных definitions (`GET …/export`, `POST /imports`)
 - [x] Observability basics (`/api/health` build/uptime/requests) + security headers
 - [x] Optional lab gate token + rate limits on expensive POST

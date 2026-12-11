@@ -147,25 +147,31 @@ export const COIN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64
 export type Rect = { x: number; y: number; w: number; h: number }
 
 /** Metallic cabinet frame with dark reel windows. */
-export function cabinetSvg(width: number, height: number, windows: Rect[], radius: number): string {
+export function cabinetSvg(width: number, height: number, windows: Rect[], radius: number, frameOnly = false): string {
   const holes = windows
-    .map((r) => `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="${radius}" fill="url(#well)"/>`)
+    .map((r) => `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="${radius}" fill="${frameOnly ? '#070a10' : 'url(#well)'}"/>`)
     .join('')
-  const rims = windows
-    .map(
-      (r) =>
-        `<rect x="${r.x - 3}" y="${r.y - 3}" width="${r.w + 6}" height="${r.h + 6}" rx="${radius + 3}" fill="none" stroke="#05070b" stroke-width="4"/>
+  // Compact/offline: only the outer gold frame — per-reel rims ate the gutters.
+  const rims = frameOnly
+    ? ''
+    : windows
+        .map(
+          (r) =>
+            `<rect x="${r.x - 3}" y="${r.y - 3}" width="${r.w + 6}" height="${r.h + 6}" rx="${radius + 3}" fill="none" stroke="#05070b" stroke-width="4"/>
          <rect x="${r.x - 6}" y="${r.y - 6}" width="${r.w + 12}" height="${r.h + 12}" rx="${radius + 6}" fill="none" stroke="url(#rim)" stroke-width="3"/>`,
-    )
-    .join('')
+        )
+        .join('')
+  const body = frameOnly
+    ? `<rect x="3" y="3" width="${width - 6}" height="${height - 6}" rx="${Math.max(radius * 1.4, 12)}" fill="none" stroke="url(#edge)" stroke-width="5"/>`
+    : `<rect x="4" y="4" width="${width - 8}" height="${height - 8}" rx="${radius * 2}" fill="url(#body)" stroke="url(#edge)" stroke-width="6"/>
+<rect x="14" y="14" width="${width - 28}" height="${height - 28}" rx="${radius * 1.6}" fill="none" stroke="#000" stroke-opacity="0.45" stroke-width="2"/>`
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}"><defs>
 <linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4256"/><stop offset="0.08" stop-color="#232a38"/><stop offset="0.92" stop-color="#161b25"/><stop offset="1" stop-color="#2c3344"/></linearGradient>
 <linearGradient id="edge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset="0.35" stop-color="#d79a1e"/><stop offset="0.6" stop-color="#7a4b00"/><stop offset="1" stop-color="#f2c45a"/></linearGradient>
 <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6b7a99"/><stop offset="1" stop-color="#2a3142"/></linearGradient>
 <linearGradient id="well" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070a10"/><stop offset="0.5" stop-color="#121826"/><stop offset="1" stop-color="#070a10"/></linearGradient>
 </defs>
-<rect x="4" y="4" width="${width - 8}" height="${height - 8}" rx="${radius * 2}" fill="url(#body)" stroke="url(#edge)" stroke-width="6"/>
-<rect x="14" y="14" width="${width - 28}" height="${height - 28}" rx="${radius * 1.6}" fill="none" stroke="#000" stroke-opacity="0.45" stroke-width="2"/>
+${body}
 ${holes}${rims}</svg>`
 }
 

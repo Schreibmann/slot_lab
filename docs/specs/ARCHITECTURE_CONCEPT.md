@@ -1,6 +1,6 @@
 ---
 document_id: SLOT-LAB-ARCHITECTURE-CONCEPT
-document_version: 1.4.0
+document_version: 1.5.0
 project: SLOT-LAB
 language: en
 status: architecture-baseline
@@ -28,6 +28,8 @@ related_documents:
   - 13_TESTING_AND_ACCEPTANCE.md
   - 14_NON_FUNCTIONAL_REQUIREMENTS_AND_ROADMAP.md
   - 15_ARCHITECTURE_DECISION_LOG.md
+  - 16_FRONTEND_OFFLINE_MATHCORE.md
+  - 17_FRONTEND_VERCEL_DEPLOY.md
 ---
 
 # SLOT LAB — Architecture Concept
@@ -52,10 +54,11 @@ The domain entities and invariants are defined in `DOMAIN_MODEL.md`. Model-defin
 | Deployment | One application deployment on one node initially |
 | Background computation | Bounded in-process or co-deployed worker pool |
 | Primary database | PostgreSQL |
-| Game outcome authority | Server only |
-| Mathematical analysis | Server-side |
+| Game outcome authority | Server when reachable; local TS 3×5 mirror only when API unreachable (ADR-024) |
+| Mathematical analysis | Server-side (Go) |
 | Large simulations | Server-side background jobs |
-| Client responsibility | Interaction, animation, visualization, and presentation |
+| Client responsibility | Interaction, animation, visualization, presentation; offline play-path eval for reference 3×5 only |
+| Offline UI shell | Emulator `/play` only — hide Model Builder and Math Lab |
 | Economy | Virtual credits only (`VC`) |
 
 ### 2.1. Meaning of single deployment
@@ -82,9 +85,10 @@ The emulator provides an interactive environment for running virtual slot-machin
 - executing spins and any bonus sequences defined by the selected model;
 - displaying reels, symbols, evaluated wins, payouts, and session history;
 - inspecting the details of a completed round;
-- replaying a recorded outcome using its stored model version and outcome evidence.
+- replaying a recorded outcome using its stored model version and outcome evidence;
+- continuing interactive play for builtin reference 3×5 profiles when the lab API is unreachable, using the TypeScript play-path math mirror (non-durable, clearly labeled offline sessions).
 
-The emulator is not a real-money gambling product. VC has no monetary value and cannot be purchased, transferred, redeemed, or withdrawn.
+The emulator is not a real-money gambling product. VC has no monetary value and cannot be purchased, transferred, redeemed, or withdrawn. Offline local sessions do not replace server authority for published play, analysis, or persistence.
 
 ### 3.2. Math Lab
 

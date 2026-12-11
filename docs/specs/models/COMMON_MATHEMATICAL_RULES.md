@@ -3,7 +3,7 @@ spec_id: SLOT-LAB-THREE-REEL-COMMON-MATH
 spec_version: 1.0.0
 project: SLOT-LAB
 language: en
-status: specified-not-implemented
+status: implemented
 normative: true
 currency: VC
 real_money_features: false

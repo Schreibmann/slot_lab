@@ -1,6 +1,6 @@
 ---
 document_id: SLOT-LAB-GAME-EXECUTION-AND-SESSION-CONTRACT
-document_version: 1.1.0
+document_version: 1.2.0
 project: SLOT-LAB
 language: en
 status: design-baseline
@@ -13,6 +13,8 @@ scope: emulator-runtime
 ## 1. Purpose
 
 This document defines the authoritative server-side lifecycle for virtual game sessions, paid rounds, physical spins, feature sequences, and virtual-credit accounting.
+
+Offline browser-only sessions (no reachable lab API) are defined in Section 12 and in `16_FRONTEND_OFFLINE_MATHCORE.md`. They are not a substitute for the server lifecycle below.
 
 ## 2. Session model
 
@@ -154,13 +156,27 @@ If the application process restarts, persisted round state is recovered. A compl
 
 Replaying a session or round is read-only. It uses persisted outcome evidence and the pinned model version. A replay MUST NOT change balances, session state, or original history.
 
-## 12. Session history
+## 12. Offline local sessions
+
+When the browser cannot reach the lab HTTP API, the React client MAY open an **offline local session** evaluated by `frontend/src/mathcore` (ADR-024).
+
+Offline local sessions:
+
+- use session kind `OFFLINE` and builtin reference 3×5 catalog entries only;
+- keep balance, rounds, and ledger in browser memory only (not durable across reloads or devices);
+- MUST be clearly labeled in the UI as local/offline evaluation;
+- MUST NOT be mixed into a server session mid-flight (no silent switch of authority for the same session ID);
+- MUST NOT expose Model Builder or Math Lab routes/UI while offline (emulator-only shell).
+
+Offline local sessions are outside the durable server ledger and recovery rules in Sections 8–11. Full normative detail: `16_FRONTEND_OFFLINE_MATHCORE.md`.
+
+## 13. Session history
 
 The emulator SHOULD provide chronological round history and detailed views containing stake, payouts, net result, selected model/version, bonus sequence, and stop/grid evidence as permitted by the UI policy.
 
 History is immutable once a round is settled. Corrections, if ever required for a software defect, are separate append-only correction records with a reason and engine/version provenance; original records are not silently rewritten.
 
-## 13. Acceptance criteria
+## 14. Acceptance criteria
 
 - [ ] A standard session is pinned to one published immutable version.
 - [ ] Preview sessions are explicitly distinct.
@@ -174,3 +190,4 @@ History is immutable once a round is settled. Corrections, if ever required for 
 - [ ] Concurrent commands cannot advance one session twice.
 - [ ] Reconnection and restart recover persisted round state.
 - [ ] Replays are read-only.
+- [ ] Offline local sessions are labeled, in-memory, 3×5-only, and hide Builder/Lab UI.

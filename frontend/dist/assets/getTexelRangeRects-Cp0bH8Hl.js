@@ -1,4 +1,4 @@
-import{D as e,q as t,wt as n}from"./PlayPage-CVZ5RKR-.js";var r={name:`local-uniform-bit`,vertex:{header:`
+import{D as e,q as t,wt as n}from"./PlayPage-De22Av9Q.js";var r={name:`local-uniform-bit`,vertex:{header:`
 
             struct LocalUniforms {
                 uTransformMatrix:mat3x3<f32>,
