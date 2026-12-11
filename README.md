@@ -73,6 +73,12 @@ go run ./cmd/slotlab -addr 127.0.0.1:8080 -data-dir data -database-url "postgres
 
 Без запущенного backend можно открыть только фронтенд (`cd frontend && npm run dev`): SPA перейдёт в офлайн-режим — локальные профили Reference 3×5 Paylines / All Ways, спины через `frontend/src/mathcore`.
 
+### Vercel (только frontend)
+
+По пушу в `main` (изменения в `frontend/**`) GitHub Actions деплоит SPA на Vercel: [`.github/workflows/deploy-frontend-vercel.yml`](.github/workflows/deploy-frontend-vercel.yml). Backend на Vercel не выкладывается; на хостинге эмулятор работает в офлайн-режиме.
+
+Одноразово: создать Vercel-проект с **Root Directory = `frontend`**, добавить секреты репозитория `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`. Подробности — [`docs/specs/17_FRONTEND_VERCEL_DEPLOY.md`](docs/specs/17_FRONTEND_VERCEL_DEPLOY.md).
+
 Управление в эмуляторе: «Крутить» или пробел; повторное нажатие (или клик по барабанам) — быстрая остановка; «Авто» — автоигра до остановки или нехватки баланса; «Турбо» — короткие анимации. При `prefers-reduced-motion` анимации укорачиваются, без размытия и частиц.
 
 Опционально private lab: `-gate-token SECRET` (или `SLOT_LAB_GATE_TOKEN`) — тогда UI поле Lab token / заголовок `X-Lab-Token`.
@@ -112,6 +118,7 @@ go test ./internal/mathcore -run TestExactScatterDistribution3x5 -count=1
 | [docs/specs/DOMAIN_MODEL.md](docs/specs/DOMAIN_MODEL.md) | Предметная модель |
 | [docs/specs/15_ARCHITECTURE_DECISION_LOG.md](docs/specs/15_ARCHITECTURE_DECISION_LOG.md) | Журнал ADR (вкл. ADR-024 offline TS math) |
 | [docs/specs/16_FRONTEND_OFFLINE_MATHCORE.md](docs/specs/16_FRONTEND_OFFLINE_MATHCORE.md) | Офлайн TS mathcore 3×5 + emulator-only shell |
+| [docs/specs/17_FRONTEND_VERCEL_DEPLOY.md](docs/specs/17_FRONTEND_VERCEL_DEPLOY.md) | Деплой только frontend на Vercel (push в `main`) |
 | [docs/superpowers/specs/2026-12-04-slot-lab-system-design.md](docs/superpowers/specs/2026-12-04-slot-lab-system-design.md) | System design v1 |
 | [docs/superpowers/specs/2026-12-05-nontech-model-builder-design.md](docs/superpowers/specs/2026-12-05-nontech-model-builder-design.md) | Визуальный Model Builder без JSON |
 | [docs/superpowers/plans/2026-12-05-mathcore-phase1.md](docs/superpowers/plans/2026-12-05-mathcore-phase1.md) | План Phase 1 (mathcore) |

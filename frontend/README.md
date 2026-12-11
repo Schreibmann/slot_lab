@@ -33,3 +33,9 @@ Normative offline behavior: [`docs/specs/16_FRONTEND_OFFLINE_MATHCORE.md`](../do
 3. **Offline:** only `/play`; local catalog `ref-3x5-paylines-v1` / `ref-3x5-allways-v1`; spins via `LocalEmulator` → `mathcore.playPaidRound`.
 
 Go `backend/internal/mathcore` remains authoritative for server sessions, analysis, and publication.
+
+## Vercel
+
+Production deploys run from GitHub Actions on push to `main` (frontend paths only). Config: `vercel.json`. Setup and secrets: [`docs/specs/17_FRONTEND_VERCEL_DEPLOY.md`](../docs/specs/17_FRONTEND_VERCEL_DEPLOY.md).
+
+On Vercel the API is absent, so the app runs in offline emulator mode.
