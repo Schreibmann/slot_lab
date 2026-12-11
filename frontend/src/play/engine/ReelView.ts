@@ -16,7 +16,7 @@ export type StopOptions = {
 export class ReelView extends Container {
   private readonly sprites: Sprite[] = []
   private readonly layer = new Container()
-  private readonly blur = new BlurFilter({ strengthX: 0, strengthY: 0, quality: 4 })
+  private readonly blur = new BlurFilter({ strengthX: 0, strengthY: 0, quality: 2 })
   private strip: string[]
   private pos = 0
   private velocity = 0

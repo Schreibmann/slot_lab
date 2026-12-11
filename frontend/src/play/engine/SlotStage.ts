@@ -37,6 +37,12 @@ export class SlotStage {
   private reduced: boolean
   private readonly app: Application
   private readonly host: HTMLElement
+  private resizeTimer = 0
+  private readonly onVisibility = () => {
+    if (this.destroyed) return
+    if (document.hidden) this.app.ticker.stop()
+    else this.app.ticker.start()
+  }
 
   private constructor(app: Application, host: HTMLElement, opts: StageOptions) {
     this.app = app
@@ -51,20 +57,28 @@ export class SlotStage {
     app.ticker.add(this.tick)
     this.resizeObserver = new ResizeObserver(() => {
       if (this.destroyed) return
-      app.resize()
-      this.fit()
+      window.clearTimeout(this.resizeTimer)
+      this.resizeTimer = window.setTimeout(() => {
+        if (this.destroyed) return
+        app.resize()
+        this.fit()
+      }, 100)
     })
     this.resizeObserver.observe(host)
+    document.addEventListener('visibilitychange', this.onVisibility)
   }
 
   static async create(host: HTMLElement, opts: StageOptions = {}): Promise<SlotStage> {
     const app = new Application()
+    const narrow = window.matchMedia('(max-width: 960px)').matches
+    const dprCap = narrow ? 1.5 : 2
     await app.init({
       resizeTo: host,
       backgroundAlpha: 0,
-      antialias: true,
-      resolution: Math.min(2, window.devicePixelRatio || 1),
+      antialias: !narrow,
+      resolution: Math.min(dprCap, window.devicePixelRatio || 1),
       autoDensity: true,
+      powerPreference: 'high-performance',
     })
     host.appendChild(app.canvas)
     return new SlotStage(app, host, opts)
@@ -77,15 +91,16 @@ export class SlotStage {
   setReducedMotion(value: boolean): void {
     this.reduced = value
     this.fx.reducedMotion = value
-    for (const r of this.reels) r.motionBlur = !value
+    for (const r of this.reels) r.motionBlur = !value && !this.turbo
   }
 
   setTurbo(value: boolean): void {
     this.turbo = value
+    for (const r of this.reels) r.motionBlur = !this.reduced && !value
   }
 
   async setPresentation(p: Presentation, stops: [number, number, number] | null): Promise<void> {
-    const layout = computeLayout(p.visibleRows)
+    const layout = computeLayout(p.visibleRows, this.host.clientWidth || window.innerWidth)
     const stripIds = p.strips.flat()
     const atlas = await SymbolAtlas.build(p.symbols, stripIds, layout.cell * RASTER_SCALE)
     const windows = [0, 1, 2].map((col) => ({ x: reelX(layout, col), y: layout.reelsTop, w: layout.cell, h: layout.reelsHeight }))
@@ -113,7 +128,7 @@ export class SlotStage {
     this.reels = [0, 1, 2].map((col) => {
       const reel = new ReelView(atlas, p.strips[col] ?? [], layout.rows, layout.cell, layout.cell, this.runner)
       reel.position.set(reelX(layout, col), layout.reelsTop)
-      reel.motionBlur = !this.reduced
+      reel.motionBlur = !this.reduced && !this.turbo
       reel.setStop(stops ? stops[col] : 0)
       const shadeSprite = new Sprite(shade)
       shadeSprite.width = layout.cell
@@ -190,6 +205,8 @@ export class SlotStage {
   destroy(): void {
     if (this.destroyed) return
     this.destroyed = true
+    window.clearTimeout(this.resizeTimer)
+    document.removeEventListener('visibilitychange', this.onVisibility)
     this.resizeObserver.disconnect()
     this.app.ticker.remove(this.tick)
     this.runner.clear()
