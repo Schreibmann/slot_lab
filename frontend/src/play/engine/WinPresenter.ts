@@ -1,5 +1,5 @@
-import { Container, Graphics, Text } from 'pixi.js'
-import { formatVC, winCells, type SpinData, type WinInfo } from '../presentation'
+import { Container, Graphics } from 'pixi.js'
+import { winCells, type SpinData, type WinInfo } from '../presentation'
 import { cellCenter, reelX, type StageLayout } from './layout'
 import type { ReelView } from './ReelView'
 import { ease, type TweenRunner } from './tween'
@@ -16,7 +16,6 @@ const MAX_CYCLED = 15
 export class WinPresenter extends Container {
   private readonly lines = new Graphics()
   private readonly frames = new Graphics()
-  private readonly caption: Text
   private generation = 0
   private layout: StageLayout | null = null
   private reels: ReelView[] = []
@@ -26,25 +25,13 @@ export class WinPresenter extends Container {
   constructor(runner: TweenRunner) {
     super()
     this.runner = runner
-    this.caption = new Text({
-      text: '',
-      style: {
-        fontFamily: 'Segoe UI, Arial, sans-serif',
-        fontSize: 26,
-        fontWeight: '700',
-        fill: 0xffffff,
-        stroke: { color: 0x05070b, width: 5 },
-      },
-    })
-    this.caption.anchor.set(0.5)
-    this.addChild(this.lines, this.frames, this.caption)
+    this.addChild(this.lines, this.frames)
   }
 
   configure(layout: StageLayout, reels: ReelView[], mode: 'PAYLINES' | 'ALL_WAYS'): void {
     this.layout = layout
     this.reels = reels
     this.mode = mode
-    this.caption.position.set(layout.width / 2, layout.reelsTop + layout.reelsHeight + 22)
     this.clear()
   }
 
@@ -52,7 +39,6 @@ export class WinPresenter extends Container {
     this.generation++
     this.lines.clear()
     this.frames.clear()
-    this.caption.text = ''
     for (const reel of this.reels) reel.setDimmed(null)
   }
 
@@ -63,8 +49,6 @@ export class WinPresenter extends Container {
     const gen = this.generation
     this.drawWins(spin.wins.slice(0, MAX_DRAWN))
     this.dimExcept(spin.wins)
-    const total = spin.wins.reduce((a, w) => a + w.award, 0)
-    this.caption.text = spin.wins.length === 1 ? `Выигрыш ${formatVC(total)}` : `${spin.wins.length} выигрыша · ${formatVC(total)}`
     if (opts.animate) await this.pulse(spin.wins, opts.holdMs)
     else await this.runner.delay(opts.holdMs)
     if (gen !== this.generation || !opts.cycle || spin.wins.length < 2) return
@@ -79,8 +63,6 @@ export class WinPresenter extends Container {
       this.frames.clear()
       this.drawWins([win])
       this.dimExcept([win])
-      const prefix = this.mode === 'PAYLINES' ? `Линия ${win.lineIndex + 1}` : `Путь ${win.lineIndex + 1}`
-      this.caption.text = `${prefix}: ${formatVC(win.award)}`
       if (animate) await this.pulse([win], 900)
       else await this.runner.delay(900)
       i++

@@ -12,6 +12,8 @@ import { WinPresenter } from './WinPresenter'
 export type StageOptions = {
   turbo?: boolean
   reducedMotion?: boolean
+  /** Offline / phone shell: gold frame only, full-width reels, faster spin. */
+  compact?: boolean
 }
 
 const RASTER_SCALE = 2
@@ -35,6 +37,7 @@ export class SlotStage {
   private readonly resizeObserver: ResizeObserver
   private turbo: boolean
   private reduced: boolean
+  private compact: boolean
   private readonly app: Application
   private readonly host: HTMLElement
   private resizeTimer = 0
@@ -49,6 +52,7 @@ export class SlotStage {
     this.host = host
     this.turbo = opts.turbo ?? false
     this.reduced = opts.reducedMotion ?? false
+    this.compact = opts.compact ?? false
     this.wins = new WinPresenter(this.runner)
     this.fx = new FxLayer(this.runner)
     this.fx.reducedMotion = this.reduced
@@ -99,13 +103,23 @@ export class SlotStage {
     for (const r of this.reels) r.motionBlur = !this.reduced && !value
   }
 
+  setCompact(value: boolean): void {
+    this.compact = value
+    this.applyReelSpeed()
+  }
+
   async setPresentation(p: Presentation, stops: [number, number, number] | null): Promise<void> {
-    const layout = computeLayout(p.visibleRows, this.host.clientWidth || window.innerWidth)
+    const hostW = this.host.clientWidth || window.innerWidth
+    const layout = computeLayout(p.visibleRows, hostW, { fillWidth: this.compact })
     const stripIds = p.strips.flat()
     const atlas = await SymbolAtlas.build(p.symbols, stripIds, layout.cell * RASTER_SCALE)
     const windows = [0, 1, 2].map((col) => ({ x: reelX(layout, col), y: layout.reelsTop, w: layout.cell, h: layout.reelsHeight }))
     const [cabinet, shade] = await Promise.all([
-      svgTexture(cabinetSvg(layout.width, layout.height, windows, 12), layout.width * RASTER_SCALE, layout.height * RASTER_SCALE),
+      svgTexture(
+        cabinetSvg(layout.width, layout.height, windows, this.compact ? 10 : 12, this.compact),
+        layout.width * RASTER_SCALE,
+        layout.height * RASTER_SCALE,
+      ),
       svgTexture(reelShadeSvg(layout.cell, layout.reelsHeight), layout.cell * RASTER_SCALE, layout.reelsHeight * RASTER_SCALE),
     ])
     if (this.destroyed) {
@@ -130,13 +144,18 @@ export class SlotStage {
       reel.position.set(reelX(layout, col), layout.reelsTop)
       reel.motionBlur = !this.reduced && !this.turbo
       reel.setStop(stops ? stops[col] : 0)
-      const shadeSprite = new Sprite(shade)
-      shadeSprite.width = layout.cell
-      shadeSprite.height = layout.reelsHeight
-      shadeSprite.position.copyFrom(reel.position)
-      this.reelLayer.addChild(reel, shadeSprite)
+      if (!this.compact) {
+        const shadeSprite = new Sprite(shade)
+        shadeSprite.width = layout.cell
+        shadeSprite.height = layout.reelsHeight
+        shadeSprite.position.copyFrom(reel.position)
+        this.reelLayer.addChild(reel, shadeSprite)
+      } else {
+        this.reelLayer.addChild(reel)
+      }
       return reel
     })
+    this.applyReelSpeed()
     this.wins.configure(layout, this.reels, p.mode)
     this.fx.configure(layout, atlas.coin)
     this.fit()
@@ -159,8 +178,9 @@ export class SlotStage {
 
   /** Land on server stops with stagger; slam stop via hurry(). */
   async land(stops: [number, number, number]): Promise<void> {
-    const stagger = this.turbo || this.reduced ? 110 : 140
-    const duration = this.turbo || this.reduced ? 380 : 400
+    const fast = this.turbo || this.compact || this.reduced
+    const stagger = fast ? 90 : 140
+    const duration = fast ? 320 : 400
     await Promise.all(
       this.reels.map((r, i) =>
         r.stopAt(stops[i], { delayMs: i * stagger, durationMs: duration, hurry: () => this.hurried }),
@@ -211,6 +231,8 @@ export class SlotStage {
     this.app.ticker.remove(this.tick)
     this.runner.clear()
     this.teardownScene()
+    this.host.style.height = ''
+    this.host.style.minHeight = ''
     this.app.destroy({ removeView: true }, { children: true })
   }
 
@@ -231,11 +253,52 @@ export class SlotStage {
     const layout = this.layout
     if (!layout || this.destroyed) return
     const w = this.host.clientWidth
+    if (w <= 0) return
+
+    if (this.compact) {
+      // Phone: prefer full width. Desktop/FullHD: also cap height so Spin stays on-screen.
+      const maxH = this.compactMaxHeight()
+      const scale = Math.min(w / layout.width, maxH / layout.height)
+      const neededH = Math.ceil(layout.height * scale)
+      if (Math.abs(this.host.clientHeight - neededH) > 1) {
+        this.host.style.height = `${neededH}px`
+        this.host.style.minHeight = `${neededH}px`
+        this.app.resize()
+      }
+      this.world.scale.set(scale)
+      this.world.position.set((w - layout.width * scale) / 2, 0)
+      return
+    }
+
+    if (this.host.style.height || this.host.style.minHeight) {
+      this.host.style.height = ''
+      this.host.style.minHeight = ''
+      this.app.resize()
+    }
     const h = this.host.clientHeight
-    if (w <= 0 || h <= 0) return
+    if (h <= 0) return
     const scale = Math.min(w / layout.width, h / layout.height)
     this.world.scale.set(scale)
     this.world.position.set((w - layout.width * scale) / 2, (h - layout.height * scale) / 2)
+  }
+
+  /** Viewport budget for reels so header + HUD + Spin remain visible. */
+  private compactMaxHeight(): number {
+    const narrow = window.matchMedia('(max-width: 560px)').matches
+    const reserve = narrow ? 300 : 420
+    return Math.max(240, window.innerHeight - reserve)
+  }
+
+  private applyReelSpeed(): void {
+    for (const r of this.reels) {
+      if (this.compact) {
+        r.maxVelocity = 22
+        r.acceleration = 90
+      } else {
+        r.maxVelocity = 13
+        r.acceleration = 48
+      }
+    }
   }
 
   private update(dtMs: number): void {

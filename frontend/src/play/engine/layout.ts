@@ -19,7 +19,33 @@ function cellForViewport(rows: number, viewportWidth: number): number {
   return tall ? 112 : 150
 }
 
-export function computeLayout(rows: number, viewportWidth = 1200): StageLayout {
+export type LayoutOptions = {
+  /** Stretch reels to nearly fill the host width (offline / phone). */
+  fillWidth?: boolean
+}
+
+export function computeLayout(rows: number, viewportWidth = 1200, opts: LayoutOptions = {}): StageLayout {
+  if (opts.fillWidth) {
+    // Visible gutters inside the single outer gold frame (no per-reel rims).
+    const gap = viewportWidth <= 560 ? 10 : 14
+    const padX = viewportWidth <= 560 ? 16 : 22
+    const padTop = viewportWidth <= 560 ? 16 : 20
+    const padBottom = viewportWidth <= 560 ? 16 : 20
+    const cell = Math.max(48, Math.floor((Math.max(viewportWidth, 200) - padX * 2 - gap * 2) / 3))
+    const reelsHeight = rows * cell
+    return {
+      rows,
+      cell,
+      gap,
+      padX,
+      padTop,
+      padBottom,
+      width: padX * 2 + cell * 3 + gap * 2,
+      height: padTop + reelsHeight + padBottom,
+      reelsTop: padTop,
+      reelsHeight,
+    }
+  }
   const cell = cellForViewport(rows, viewportWidth)
   const gap = viewportWidth <= 560 ? 8 : 14
   const padX = viewportWidth <= 560 ? 18 : 34
