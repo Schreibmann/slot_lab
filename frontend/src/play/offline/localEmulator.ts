@@ -6,8 +6,10 @@ import {
   drawReelStops,
   evaluateSpin,
   findProfile,
+  minStake,
   playPaidRound,
   stakeContextFor,
+  stakeStep,
   type ModelProfile,
   type RoundResult,
   type SpinResult,
@@ -161,7 +163,7 @@ export class LocalEmulator {
       throw new Error('insufficient balance')
     }
 
-    const stake = stakeContextFor(st.profile)
+    const stake = stakeContextFor(st.profile, st.stakeExact)
     const baseStops = drawReelStops(100)
     const baseSpin = evaluateSpin(st.profile.strips, baseStops, st.profile.geometry, stake, 'BASE')
     const stopsSeq: [number, number, number][] = [baseStops]
@@ -173,6 +175,7 @@ export class LocalEmulator {
     st.balanceExact = st.balanceExact.sub(st.stakeExact).add(round.totalPayout)
     st.session.roundCount += 1
     st.session.balance = st.balanceExact.toDisplayNumber(4)
+    st.session.stakePerSpin = st.stakeExact.toDisplayNumber(4)
 
     const roundId = newId('rnd')
     const view = roundToData(roundId, st.session.roundCount, round, st.session.balance)
@@ -210,6 +213,32 @@ export class LocalEmulator {
 
   ledger(sessionId: string): LedgerItem[] {
     return this.require(sessionId).ledger.slice()
+  }
+
+  /** Raise or lower total stake by one credit step. */
+  adjustStake(sessionId: string, direction: 1 | -1): SessionInfo {
+    const st = this.require(sessionId)
+    const step = stakeStep(st.profile)
+    const min = minStake(st.profile)
+    const max = Rat.must(10_000, 1)
+    const next = direction > 0 ? st.stakeExact.add(step) : st.stakeExact.sub(step)
+    if (next.cmp(min) < 0 || next.cmp(max) > 0) {
+      return { ...st.session }
+    }
+    st.stakeExact = next
+    st.session.stakePerSpin = next.toDisplayNumber(4)
+    return { ...st.session }
+  }
+
+  canAdjustStake(sessionId: string): { up: boolean; down: boolean } {
+    const st = this.require(sessionId)
+    const step = stakeStep(st.profile)
+    const min = minStake(st.profile)
+    const max = Rat.must(10_000, 1)
+    return {
+      up: st.stakeExact.add(step).cmp(max) <= 0,
+      down: st.stakeExact.sub(step).cmp(min) >= 0,
+    }
   }
 
   private require(sessionId: string): SessionState {

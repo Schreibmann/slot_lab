@@ -69,14 +69,27 @@ export function defaultStake(profile: ModelProfile): Rat {
   return Rat.must(rows * rows, 1)
 }
 
-export function stakeContextFor(profile: ModelProfile): StakeContext {
-  const total = defaultStake(profile)
+export function stakeContextFor(profile: ModelProfile, totalStake = defaultStake(profile)): StakeContext {
+  const betPerLine =
+    profile.mode === 'PAYLINES' && profile.lines.length > 0
+      ? totalStake.quo(Rat.must(profile.lines.length, 1))
+      : Rat.zero()
   return {
-    totalStake: total,
-    betPerLine: profile.mode === 'PAYLINES' ? Rat.must(1, 1) : Rat.zero(),
+    totalStake,
+    betPerLine,
     payoutScale: profile.payoutScale,
     mode: profile.mode,
     lines: profile.lines,
     rules: profile.rules,
   }
+}
+
+/** Total-stake step for ± buttons (one credit per line, or 1 VC for all-ways). */
+export function stakeStep(profile: ModelProfile): Rat {
+  if (profile.mode === 'PAYLINES') return Rat.must(Math.max(1, profile.lines.length), 1)
+  return Rat.must(1, 1)
+}
+
+export function minStake(profile: ModelProfile): Rat {
+  return stakeStep(profile)
 }
