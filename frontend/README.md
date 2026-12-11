@@ -1,32 +1,35 @@
-# React + TypeScript + Vite
+# SLOT LAB frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React + TypeScript + Vite SPA for the graphical emulator (`/play/`) and Model Builder (`/builder/`). Built assets in `dist/` are served by the Go process.
 
-Currently, two official plugins are available:
+## Commands
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm run dev      # Vite on :5173, proxies /api → :8080
+npm test         # vitest
+npm run build    # tsc -b && vite build → dist/
+npm run lint     # oxlint
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Do not add packages unless the operator explicitly allows installs.
+
+## Layout (agent map)
+
+| Path | Role |
+|---|---|
+| `src/mathcore/` | TypeScript play-path math mirror (exact bigint rationals, reference 3×5 strips/evaluators) |
+| `src/play/` | PixiJS emulator page, presentation parsers, HUD/controls |
+| `src/play/offline/` | API probe, `LocalEmulator`, `OfflineProvider` |
+| `src/play/engine/` | Pixi stage/reels/FX — presentation only, no payouts |
+| `src/ModelBuilder.tsx`, `src/builder/` | Visual RU model builder |
+| `src/api.ts` | HTTP JSON + lab gate token |
+
+Normative offline behavior: [`docs/specs/16_FRONTEND_OFFLINE_MATHCORE.md`](../docs/specs/16_FRONTEND_OFFLINE_MATHCORE.md). ADR-024 in the architecture decision log.
+
+## Online vs offline
+
+1. On boot, probe `GET /api/v1/catalog`.
+2. **Online:** spins via `POST /api/v1/sessions/{id}/spins`; full nav to Builder / Math Lab.
+3. **Offline:** only `/play`; local catalog `ref-3x5-paylines-v1` / `ref-3x5-allways-v1`; spins via `LocalEmulator` → `mathcore.playPaidRound`.
+
+Go `backend/internal/mathcore` remains authoritative for server sessions, analysis, and publication.

@@ -1,6 +1,6 @@
 ---
 document_id: SLOT-LAB-ARCHITECTURE-DECISION-LOG
-document_version: 1.2.0
+document_version: 1.3.0
 project: SLOT-LAB
 language: en
 status: accepted-baseline
@@ -261,4 +261,21 @@ A technology preference expressed in an implementation discussion does not super
 
 **Rationale:** These libraries are mature, low-ceremony, and sufficient for a single-node private lab without locking the domain to a heavy framework. `math/big.Rat` satisfies the exact-arithmetic contract without a third-party numeric dependency.
 
-**Consequences:** OpenAPI may describe the HTTP contract; the client remains presentation-only. Hot-path integer `ModelExecutionPlan` arithmetic remains allowed under ADR-019 with mandatory parity tests against the rational reference path.
+**Consequences:** OpenAPI may describe the HTTP contract; the client remains presentation-only while the server is reachable. Hot-path integer `ModelExecutionPlan` arithmetic remains allowed under ADR-019 with mandatory parity tests against the rational reference path. Offline local evaluation is governed by ADR-024.
+
+
+## ADR-024 — TypeScript play-path math mirror for offline emulator
+
+**Status:** Accepted
+
+**Decision:** Maintain a TypeScript play-path mathematical mirror under `frontend/src/mathcore` that implements the reference 3×5 Paylines and All Ways profiles for local spins when the lab HTTP API is unreachable. Go `internal/mathcore` remains the sole authoritative kernel for online sessions, validation, exact analysis, Monte Carlo, and publication. Offline mode exposes **only** the `/play` emulator shell (no Model Builder, no Math Lab UI).
+
+**Rationale:** Private-lab operators need a usable graphical emulator without a running Go process. Duplicating the full analytical surface in the browser would increase drift risk; a narrow play-path mirror with strip checksum and spin/round parity tests keeps offline continuity without replacing the server kernel.
+
+**Consequences:**
+
+- ADR-002 / ADR-006 remain in force for online play: the client must not invent outcomes for server sessions.
+- Offline outcomes are non-authoritative, in-memory, and clearly labeled; they MUST NOT feed publication, analysis reports, or durable ledgers.
+- The TS mirror MUST use exact rational arithmetic (bigint numerator/denominator) on payout paths and MUST match reference strip SHA-256 checksums.
+- Supported offline profiles are only `ref-3x5-paylines-v1` and `ref-3x5-allways-v1`.
+- Normative detail: `docs/specs/16_FRONTEND_OFFLINE_MATHCORE.md`.

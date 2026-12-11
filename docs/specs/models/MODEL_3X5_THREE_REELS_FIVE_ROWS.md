@@ -3,7 +3,7 @@ spec_id: SLOT-LAB-MODEL-3X5
 spec_version: 1.0.0
 project: SLOT-LAB
 language: en
-status: specified-not-implemented
+status: implemented
 normative: true
 geometry:
   reel_count: 3
@@ -225,4 +225,9 @@ These values are exhaustive probabilities over the 1,000,000 equally likely stop
 
 ## 10. Status
 
-This document defines the mathematical model only. The profile is **specified, not implemented**. It does not define application architecture or UI behavior.
+This document defines the mathematical model. **Implementation status:**
+
+- Go authoritative kernel: `backend/internal/mathcore` (play, exact analysis, catalog bootstrap).
+- TypeScript play-path mirror for offline emulator: `frontend/src/mathcore` (3×5 Paylines + All Ways only; see `../16_FRONTEND_OFFLINE_MATHCORE.md`).
+
+This document does not define application architecture or UI behavior beyond the mathematical fixtures.
