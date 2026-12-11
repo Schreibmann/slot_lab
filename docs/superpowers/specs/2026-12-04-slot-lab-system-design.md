@@ -1,6 +1,6 @@
 ---
 document_id: SLOT-LAB-SYSTEM-DESIGN-V1
-document_version: 1.0.0
+document_version: 1.1.0
 project: SLOT-LAB
 language: en
 status: accepted
@@ -13,6 +13,7 @@ related_documents:
   - ../../specs/11_PERSISTENCE_AND_CONSISTENCY_CONTRACT.md
   - ../../specs/14_NON_FUNCTIONAL_REQUIREMENTS_AND_ROADMAP.md
   - ../../specs/15_ARCHITECTURE_DECISION_LOG.md
+  - ../../specs/16_FRONTEND_OFFLINE_MATHCORE.md
 ---
 
 # SLOT LAB — System Design (v1)
@@ -104,15 +105,18 @@ slot_lab/
     api/openapi/              # versioned OpenAPI definitions
   frontend/
     src/
-      emulator/
-      mathlab/
-        builder/
-        catalog/
-        experiments/
-        analytics/
-      shared/                 # API client, display formatting only
+      mathcore/               # TS play-path math mirror (offline 3×5 only; ADR-024)
+      play/                   # Pixi emulator UI (/play)
+        offline/              # connectivity probe + LocalEmulator
+        engine/               # Pixi stage/reels (presentation only)
+      ModelBuilder.tsx        # visual RU builder (/builder)
+      builder/                # builder sections / wire mapping
+      api.ts                  # HTTP JSON client
+    dist/                     # Vite build served by Go
   docker-compose.yml          # local private-lab Postgres + app
 ```
+
+Offline note: when `GET /api/v1/catalog` is unreachable, the SPA mounts only `/play/*` and evaluates spins in `frontend/src/mathcore`. See `docs/specs/16_FRONTEND_OFFLINE_MATHCORE.md`.
 
 ### 5.1 Dependency direction
 
@@ -128,7 +132,7 @@ mathcore  <-  domain  <-  app  <-  adapt/*
 
 | Module | Owns | Packages |
 |---|---|---|
-| Mathematical Core | Definition validation semantics, compile plan, grid, evaluators, features, payouts, exact metrics primitives | `internal/mathcore` |
+| Mathematical Core | Definition validation semantics, compile plan, grid, evaluators, features, payouts, exact metrics primitives | `internal/mathcore` (authoritative); `frontend/src/mathcore` offline play-path mirror for reference 3×5 only |
 | Model Authoring | MathModel, Draft, revisions, templates, clone | `internal/domain/authoring`, `internal/app/authoring` |
 | Validation and Analysis | Snapshot validation, reports, exact-analysis requests | `internal/domain/validation`, `internal/app/validation` |
 | Publication and Catalog | ModelVersion, Publication, catalog queries | `internal/domain/catalog`, `internal/app/catalog` |

@@ -11,12 +11,20 @@ export type StageLayout = {
   reelsHeight: number
 }
 
-export function computeLayout(rows: number): StageLayout {
-  const cell = rows >= 5 ? 112 : 150
-  const gap = 14
-  const padX = 34
-  const padTop = 54
-  const padBottom = 74
+function cellForViewport(rows: number, viewportWidth: number): number {
+  const tall = rows >= 5
+  if (viewportWidth <= 400) return tall ? 64 : 84
+  if (viewportWidth <= 560) return tall ? 80 : 100
+  if (viewportWidth <= 960) return tall ? 96 : 120
+  return tall ? 112 : 150
+}
+
+export function computeLayout(rows: number, viewportWidth = 1200): StageLayout {
+  const cell = cellForViewport(rows, viewportWidth)
+  const gap = viewportWidth <= 560 ? 8 : 14
+  const padX = viewportWidth <= 560 ? 18 : 34
+  const padTop = viewportWidth <= 560 ? 36 : 54
+  const padBottom = viewportWidth <= 560 ? 48 : 74
   const reelsHeight = rows * cell
   return {
     rows,

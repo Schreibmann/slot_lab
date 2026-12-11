@@ -1,6 +1,6 @@
 ---
 document_id: SLOT-LAB-MATHEMATICAL-CORE-CONTRACT
-document_version: 1.0.0
+document_version: 1.1.0
 project: SLOT-LAB
 language: en
 status: design-baseline
@@ -14,6 +14,8 @@ scope: deterministic-mathematical-kernel
 
 The Mathematical Core is the authoritative domain kernel for interpreting a Model Definition and producing mathematically correct game outcomes and analytical values.
 
+**Implementation note (v1):** the authoritative kernel lives in Go at `backend/internal/mathcore`. A TypeScript play-path mirror exists at `frontend/src/mathcore` solely for offline emulator spins when the API is unreachable (see `16_FRONTEND_OFFLINE_MATHCORE.md` and ADR-024). That mirror is not a second analytical authority: exact analysis, calibration, Monte Carlo, validation, and online sessions MUST continue to use the Go core.
+
 It is shared by:
 
 - interactive game execution;
@@ -23,7 +25,7 @@ It is shared by:
 - Monte Carlo simulation;
 - replay and regression tests.
 
-These consumers MUST NOT maintain independent implementations of reel-window construction, Wild substitution, Scatter evaluation, payout calculation, stake accounting, or feature transitions.
+Online/server consumers MUST NOT maintain independent implementations of reel-window construction, Wild substitution, Scatter evaluation, payout calculation, stake accounting, or feature transitions. The offline TypeScript mirror is an explicitly allowed exception limited to the play-path operations listed in `16_FRONTEND_OFFLINE_MATHCORE.md`, and it MUST stay parity-tested against the Go reference behavior for the supported 3×5 profiles.
 
 ## 2. Core responsibilities
 
