@@ -73,6 +73,47 @@ func TestSpinUpdatesBalanceAndLedger(t *testing.T) {
 	}
 }
 
+func TestAdjustStakeUpdatesSession(t *testing.T) {
+	cat, err := catalog.DefaultCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := emulator.NewService(mathcore.MustRat(1000, 1), cat)
+	sess, _, err := svc.CreateSession(cat[0].VersionID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := sess.StakePerSpin
+	up, err := svc.AdjustStake(sess.ID, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if up.StakePerSpin.Cmp(before) <= 0 {
+		t.Fatalf("stake after up %s want > %s", up.StakePerSpin, before)
+	}
+	down, err := svc.AdjustStake(sess.ID, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if down.StakePerSpin.Cmp(before) != 0 {
+		t.Fatalf("stake after down %s want %s", down.StakePerSpin, before)
+	}
+	same, err := svc.AdjustStake(sess.ID, -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if same.StakePerSpin.Cmp(before) != 0 {
+		t.Fatalf("payline min stake moved: %s", same.StakePerSpin)
+	}
+	if _, err := svc.AdjustStake(sess.ID, 0); err != domem.ErrInvalidStake {
+		t.Fatalf("invalid direction err=%v", err)
+	}
+	dto := svc.SessionDTO(up)
+	if dto["stake_step"] == "" || dto["min_stake"] == "" {
+		t.Fatalf("stake limits missing: %v", dto)
+	}
+}
+
 func TestBiggestWinTracksMaxPayout(t *testing.T) {
 	cat, err := catalog.DefaultCatalog()
 	if err != nil {

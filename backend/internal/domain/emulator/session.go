@@ -14,6 +14,7 @@ var (
 	ErrSessionClosed       = errors.New("emulator: session closed")
 	ErrInvariant           = errors.New("emulator: invariant violation")
 	ErrPreviewNotValidated = errors.New("emulator: preview snapshot not validated")
+	ErrInvalidStake        = errors.New("emulator: invalid stake")
 )
 
 type SessionID string

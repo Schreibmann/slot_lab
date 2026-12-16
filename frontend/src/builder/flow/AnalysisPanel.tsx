@@ -3,29 +3,36 @@ type Props = {
   theoretical: string
   empirical: string
   analysisNote: string
+  stale: boolean
 }
 
-export function AnalysisPanel({ targetRtp, theoretical, empirical, analysisNote }: Props) {
+function displayMetric(value: string): string {
+  if (value === 'UNAVAILABLE') return 'Недоступен'
+  if (value === 'THEORETICAL_EXACT') return 'Есть точный отчёт'
+  return value
+}
+
+export function AnalysisPanel({ targetRtp, theoretical, empirical, analysisNote, stale }: Props) {
   return (
     <section className="flow-analysis">
       <h2>Метрики</h2>
-      <div className="chance-cards">
-        <article className="chance-card">
-          <span>Целевой RTP (TARGET)</span>
-          <strong>{targetRtp}</strong>
-          <p>Это ограничение дизайна, не достигнутый результат.</p>
-        </article>
-        <article className="chance-card">
-          <span>Теоретический RTP</span>
-          <strong>{theoretical}</strong>
-          <p>{analysisNote}</p>
-        </article>
-        <article className="chance-card">
-          <span>Эмпирический RTP (EMPIRICAL)</span>
-          <strong>{empirical}</strong>
+      <dl className="metrics-list">
+        <div>
+          <dt>Целевой RTP</dt>
+          <dd>{targetRtp}</dd>
+          <p>Ограничение дизайна, не достигнутый результат.</p>
+        </div>
+        <div>
+          <dt>Теоретический RTP</dt>
+          <dd>{displayMetric(theoretical)}</dd>
+          <p>{stale ? 'Устарело после правок. Посчитайте шансы снова.' : analysisNote}</p>
+        </div>
+        <div>
+          <dt>Эмпирический RTP</dt>
+          <dd>{displayMetric(empirical)}</dd>
           <p>Выборочный результат Monte Carlo, не доказательство теории.</p>
-        </article>
-      </div>
+        </div>
+      </dl>
     </section>
   )
 }

@@ -2,12 +2,10 @@ type Props = {
   canSpin: boolean
   spinning: boolean
   auto: boolean
-  turbo: boolean
-  /** Offline shell: hide turbo and use a wide horizontal spin button. */
+  /** Offline shell uses a full-width spin button. */
   compact?: boolean
   onSpin: () => void
   onToggleAuto: () => void
-  onToggleTurbo: () => void
 }
 
 function SwitchToggle({
@@ -41,11 +39,9 @@ export function ControlBar({
   canSpin,
   spinning,
   auto,
-  turbo,
   compact = false,
   onSpin,
   onToggleAuto,
-  onToggleTurbo,
 }: Props) {
   // In auto mode keep the Stop face between rounds so the button doesn't flicker to Spin.
   const showStop = spinning || auto
@@ -60,27 +56,14 @@ export function ControlBar({
       />
       <button
         type="button"
-        className={`play-spin${showStop ? ' play-spin--busy' : ''}${compact ? ' play-spin--wide' : ''}`}
+        className={`play-spin play-spin--wide${showStop ? ' play-spin--busy' : ''}${compact ? ' play-spin--compact' : ''}`}
         onClick={onSpin}
         disabled={!canSpin && !showStop}
         aria-label={showStop ? 'Остановить' : 'Крутить барабаны'}
         title="Пробел"
       >
-        {!compact && (
-          <svg viewBox="0 0 48 48" aria-hidden="true" className="play-spin__icon">
-            {showStop ? (
-              <rect x="15" y="15" width="18" height="18" rx="3" fill="currentColor" />
-            ) : (
-              <path
-                d="M24 8a16 16 0 1 1-15.2 11h-4.3l7-8 7 8h-4.4A10.5 10.5 0 1 0 24 13.5V8z"
-                fill="currentColor"
-              />
-            )}
-          </svg>
-        )}
         <span>{spinLabel}</span>
       </button>
-      {!compact && <SwitchToggle label="Турбо" pressed={turbo} onClick={onToggleTurbo} />}
     </div>
   )
 }

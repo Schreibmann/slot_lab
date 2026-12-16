@@ -12,7 +12,7 @@ export function useSlotStage(hostRef: RefObject<HTMLDivElement | null>): { stage
     if (!host) return
     let cancelled = false
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    SlotStage.create(host, { reducedMotion: reduced })
+    SlotStage.create(host, { reducedMotion: reduced, turbo: true })
       .then((s) => {
         if (cancelled) {
           s.destroy()

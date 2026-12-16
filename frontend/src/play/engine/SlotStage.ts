@@ -50,7 +50,7 @@ export class SlotStage {
   private constructor(app: Application, host: HTMLElement, opts: StageOptions) {
     this.app = app
     this.host = host
-    this.turbo = opts.turbo ?? false
+    this.turbo = opts.turbo ?? true
     this.reduced = opts.reducedMotion ?? false
     this.compact = opts.compact ?? false
     this.wins = new WinPresenter(this.runner)
@@ -291,13 +291,8 @@ export class SlotStage {
 
   private applyReelSpeed(): void {
     for (const r of this.reels) {
-      if (this.compact) {
-        r.maxVelocity = 22
-        r.acceleration = 90
-      } else {
-        r.maxVelocity = 13
-        r.acceleration = 48
-      }
+      r.maxVelocity = 22
+      r.acceleration = 90
     }
   }
 

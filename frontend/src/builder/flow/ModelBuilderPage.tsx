@@ -2,15 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useEdgesState, useNodesState, type Connection, type Edge, type Node } from '@xyflow/react'
 import { setToken, type Snapshot, type Template, type ValidationReport } from '../../api'
 import { useOfflineMode } from '../../play/offline/OfflineContext'
-import { StatusRail } from '../StatusRail'
 import { createModelBuilderService } from '../application/create-model-builder-service'
 import type { SaveState, WorkspaceDraft } from '../application/model-builder-service'
 import { applyBuilderModelToGraph, builderModelFromGraph, definitionFromGraphPartial } from '../graph/builder-model-from-graph'
 import { localDraftStore } from '../infrastructure/local-draft-store'
 import { latestOfflineDraft } from '../infrastructure/offline-model-builder-adapter'
 import type { BuilderDiagnostic } from '../graph/diagnostics'
-import { applyFlowPositions, documentToFlow, type BuilderNodeData } from '../graph/graph-document-mapper'
-import { BUILDER_VERSION, cloneGraphDocument, type BuilderGraphDocument, type BuilderNodeType } from '../graph/graph-schema'
+import { applyFlowPositions, documentToFlow, nodeUiStatus, type BuilderNodeData } from '../graph/graph-document-mapper'
+import { cloneGraphDocument, type BuilderGraphDocument, type BuilderNodeType } from '../graph/graph-schema'
 import { NODE_REGISTRY } from '../graph/node-registry'
 import { checkConnection } from '../graph/graph-validator'
 import { formatPercent, parseMetricNumber } from '../formatMetrics'
@@ -29,16 +28,20 @@ function isRecordDefinition(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+type CatalogState = 'loading' | 'ready' | 'error'
+
 export function ModelBuilderPage() {
   const { offline } = useOfflineMode()
   const service = useMemo(() => createModelBuilderService(offline), [offline])
   const [templates, setTemplates] = useState<Template[]>([])
+  const [catalogState, setCatalogState] = useState<CatalogState>('loading')
   const [workspace, setWorkspace] = useState<WorkspaceDraft | null>(null)
   const [graph, setGraph] = useState<BuilderGraphDocument | null>(null)
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<BuilderNodeData>>([])
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [diagnostics, setDiagnostics] = useState<BuilderDiagnostic[]>([])
+  const [compiledOnce, setCompiledOnce] = useState(false)
   const [saveState, setSaveState] = useState<SaveState>('CLEAN')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -49,20 +52,24 @@ export function ModelBuilderPage() {
   const [published, setPublished] = useState(false)
   const [theoretical, setTheoretical] = useState('UNAVAILABLE')
   const [empirical, setEmpirical] = useState('—')
+  const [chancesStale, setChancesStale] = useState(false)
   const [analysisNote, setAnalysisNote] = useState(
-    offline ? 'Точный анализ в офлайне недоступен.' : 'Точный анализ выполняется сервером после проверки снимка.',
+    offline ? 'Точный анализ в офлайне недоступен.' : 'Точный анализ выполняется после проверки модели.',
   )
   const [connectionError, setConnectionError] = useState('')
   const [gate, setGate] = useState(() => sessionStorage.getItem('slotlab_gate_token') || '')
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [inspectorOpen, setInspectorOpen] = useState(false)
   const history = useRef<BuilderGraphDocument[]>([])
   const future = useRef<BuilderGraphDocument[]>([])
   const compileTimer = useRef<number>(0)
 
   const model = graph ? builderModelFromGraph(graph) : null
   const selectedType = graph?.nodes.find((n) => n.id === selectedId)?.type ?? null
+  const presentTypes = graph?.nodes.map((node) => node.type) ?? []
 
-  const syncFlow = useCallback((doc: BuilderGraphDocument) => {
-    const flow = documentToFlow(doc)
+  const syncFlow = useCallback((doc: BuilderGraphDocument, nextDiagnostics: readonly BuilderDiagnostic[] = []) => {
+    const flow = documentToFlow(doc, nextDiagnostics)
     setNodes(flow.nodes)
     setEdges(flow.edges)
   }, [setEdges, setNodes])
@@ -73,24 +80,44 @@ export function ModelBuilderPage() {
     future.current = []
   }, [])
 
+  const runCompile = useCallback(
+    async (doc: BuilderGraphDocument) => {
+      const result = await service.compile(doc)
+      setDiagnostics(result.diagnostics)
+      setCompiledOnce(true)
+      setNodes((prev) =>
+        prev.map((node) => {
+          const source = doc.nodes.find((item) => item.id === node.id)
+          if (!source) return node
+          const status = nodeUiStatus(doc, source, result.diagnostics)
+          if (node.data.status === status) return node
+          return { ...node, data: { ...node.data, status } }
+        }),
+      )
+      return result
+    },
+    [service, setNodes],
+  )
+
   const commitGraph = useCallback(
     (next: BuilderGraphDocument, semantic: boolean) => {
       if (graph) pushHistory(graph)
       setGraph(next)
-      syncFlow(next)
+      syncFlow(next, diagnostics)
       setSaveState('DIRTY')
       setSnapshot(null)
       setValidation(null)
       setVersionId('')
       setPublished(false)
       if (semantic) {
+        setChancesStale(true)
         window.clearTimeout(compileTimer.current)
         compileTimer.current = window.setTimeout(() => {
-          void service.compile(next).then((result) => setDiagnostics(result.diagnostics))
+          void runCompile(next)
         }, 250)
       }
     },
-    [graph, pushHistory, service, syncFlow],
+    [diagnostics, graph, pushHistory, runCompile, syncFlow],
   )
 
   const openWorkspace = useCallback(
@@ -100,18 +127,24 @@ export function ModelBuilderPage() {
       syncFlow(created.graph)
       setSaveState('SAVED')
       setStatus(statusText)
+      setDiagnostics([])
+      setCompiledOnce(false)
+      setChancesStale(false)
       localDraftStore.rememberLastDraft(created.draft.id)
+      void runCompile(created.graph)
     },
-    [syncFlow],
+    [runCompile, syncFlow],
   )
 
   useEffect(() => {
     let cancelled = false
+    setCatalogState('loading')
     void service
       .listTemplates()
       .then(async (items) => {
         if (cancelled) return
         setTemplates(items)
+        setCatalogState('ready')
         const lastId = localDraftStore.lastDraftId()
         if (lastId) {
           try {
@@ -127,11 +160,15 @@ export function ModelBuilderPage() {
           if (latest && !cancelled) openWorkspace(latest, 'Локальный черновик восстановлен.')
         }
       })
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+      .catch((e: unknown) => {
+        if (cancelled) return
+        setCatalogState('error')
+        setError(e instanceof Error ? e.message : String(e))
+      })
     return () => {
       cancelled = true
     }
-  }, [offline, openWorkspace, service, syncFlow])
+  }, [offline, openWorkspace, service])
 
   async function createFromTemplate(templateId: string) {
     setBusy(true)
@@ -188,14 +225,14 @@ export function ModelBuilderPage() {
 
   async function compileNow() {
     if (!graph) return
-    const result = await service.compile(graph)
-    setDiagnostics(result.diagnostics)
-    setStatus(result.ok ? `Скомпилировано. Hash ${result.semanticHash}` : 'Компиляция не удалась.')
+    const result = await runCompile(graph)
+    setStatus(result.ok ? 'Модель собрана.' : 'Сборка модели не удалась.')
   }
 
   async function validateNow() {
     if (!workspace || !graph) return
     setBusy(true)
+    setError('')
     try {
       if (saveState === 'DIRTY') await saveDraft()
       const snap = await service.createSnapshot(workspace.draft.id)
@@ -224,13 +261,14 @@ export function ModelBuilderPage() {
     const rtp = parseMetricNumber(result.metrics.theoretical_rtp_scaled ?? result.metrics.raw_rtp)
     setTheoretical(rtp === null ? 'THEORETICAL_EXACT' : formatPercent(rtp))
     setAnalysisNote(`${result.evidence_class} · ${result.algorithm}`)
+    setChancesStale(false)
   }
 
   async function monteCarloNow() {
     if (!graph) return
     const compiled = await service.compile(graph)
     if (!compiled.ok || !compiled.modelDefinition) {
-      setError('Сначала скомпилируйте модель.')
+      setError('Сначала соберите модель.')
       return
     }
     const result = await service.runMonteCarlo({
@@ -245,6 +283,7 @@ export function ModelBuilderPage() {
       return
     }
     setEmpirical(`${formatPercent(result.meanReturn)} · seed ${result.seed} · ${result.rounds} раундов`)
+    setChancesStale(false)
   }
 
   async function publishNow() {
@@ -273,7 +312,7 @@ export function ModelBuilderPage() {
     }
     if (snapshot) {
       if (offline && model?.geometry.visibleRows === 3) {
-        setError('Офлайн-превью 3 reels × 3 rows недоступно: TS-зеркало поддерживает только 3×5.')
+        setError('Офлайн-превью 3 reels × 3 rows недоступно: локальная модель поддерживает только 3×5.')
         return
       }
       window.location.href = `/play/?snapshot=${encodeURIComponent(snapshot.id)}`
@@ -339,6 +378,8 @@ export function ModelBuilderPage() {
         next.nodes = next.nodes.filter((n) => !removed.includes(n.id))
         next.edges = next.edges.filter((e) => !removed.includes(e.source) && !removed.includes(e.target))
         pushHistory(graph)
+        setChancesStale(true)
+        void runCompile(next)
       } else if (moved) {
         pushHistory(graph)
       }
@@ -359,6 +400,8 @@ export function ModelBuilderPage() {
       pushHistory(graph)
       setGraph(next)
       setSaveState('DIRTY')
+      setChancesStale(true)
+      void runCompile(next)
     }
   }
 
@@ -386,16 +429,20 @@ export function ModelBuilderPage() {
     if (!prev || !graph) return
     future.current.push(cloneGraphDocument(graph))
     setGraph(prev)
-    syncFlow(prev)
-  }, [graph, syncFlow])
+    syncFlow(prev, diagnostics)
+    setChancesStale(true)
+    void runCompile(prev)
+  }, [diagnostics, graph, runCompile, syncFlow])
 
   const redo = useCallback(() => {
     const next = future.current.pop()
     if (!next || !graph) return
     history.current.push(cloneGraphDocument(graph))
     setGraph(next)
-    syncFlow(next)
-  }, [graph, syncFlow])
+    syncFlow(next, diagnostics)
+    setChancesStale(true)
+    void runCompile(next)
+  }, [diagnostics, graph, runCompile, syncFlow])
 
   async function exportDoc() {
     if (!workspace) return
@@ -417,12 +464,22 @@ export function ModelBuilderPage() {
       const file = input.files?.[0]
       if (!file) return
       void file.text().then(async (text) => {
-        const parsed: unknown = JSON.parse(text)
-        const created = await service.importDocument(parsed, 'Импортированная модель')
-        openWorkspace(created, 'Импорт создал новый черновик.')
+        try {
+          const parsed: unknown = JSON.parse(text)
+          const created = await service.importDocument(parsed, 'Импортированная модель')
+          openWorkspace(created, 'Импорт создал новый черновик.')
+        } catch (e) {
+          setError(e instanceof Error ? e.message : 'Не удалось прочитать файл импорта.')
+        }
       })
     }
     input.click()
+  }
+
+  function focusNode(nodeId?: string) {
+    if (!nodeId) return
+    setSelectedId(nodeId)
+    setInspectorOpen(true)
   }
 
   useEffect(() => {
@@ -448,13 +505,18 @@ export function ModelBuilderPage() {
 
   return (
     <div className="builder-shell builder-shell--flow">
-      <header className="builder-header">
+      <header className="lab-header">
         <div>
           <p className="brand">SLOT LAB</p>
           <h1>Конструктор модели</h1>
-          <p className="lead">Граф собирает декларативную модель. Математику считает существующее ядро.</p>
+          <p className="lead">Соберите граф, проверьте модель и запустите эмулятор.</p>
+          {offline ? (
+            <p className="offline-badge" role="status">
+              Локальный конструктор · без серверной публикации
+            </p>
+          ) : null}
         </div>
-        <div className="builder-header__tools">
+        <div className="lab-header__tools">
           {!offline ? (
             <label className="token-field">
               Ключ лаборатории
@@ -465,35 +527,61 @@ export function ModelBuilderPage() {
                   setGate(ev.target.value)
                   setToken(ev.target.value)
                 }}
+                autoComplete="off"
               />
             </label>
-          ) : (
-            <p className="play-offline-badge">Локальный конструктор · без серверной публикации</p>
-          )}
-          <p className="nav-links">
+          ) : null}
+          <nav className="nav-links" aria-label="Разделы лаборатории">
             <a href="/play/">Эмулятор</a>
             <span aria-hidden="true">·</span>
-            <a href="/builder/">Конструктор</a>
-          </p>
+            <a href="/builder/" aria-current="page">
+              Конструктор
+            </a>
+            {!offline ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <a href="/lab/">Math Lab</a>
+              </>
+            ) : null}
+          </nav>
         </div>
       </header>
 
       {!workspace || !graph || !model ? (
-        <div className="template-grid">
-          {templates.map((item) => (
-            <button key={item.id} type="button" className="template-card" disabled={busy} onClick={() => void createFromTemplate(item.id)}>
-              <strong>{item.label}</strong>
-              <span>{item.mode || 'шаблон'}</span>
+        <section className="template-picker">
+          <h2>Выберите шаблон</h2>
+          {catalogState === 'loading' ? <p className="hint">Загрузка шаблонов…</p> : null}
+          {catalogState === 'error' ? (
+            <p className="error" role="alert">
+              Не удалось загрузить шаблоны. {error}
+            </p>
+          ) : null}
+          {catalogState === 'ready' && templates.length === 0 ? (
+            <p className="hint">Шаблоны недоступны. Можно импортировать модель или проверить связь с сервером.</p>
+          ) : null}
+          <div className="template-grid">
+            {templates.map((item) => (
+              <button key={item.id} type="button" className="template-card" disabled={busy} onClick={() => void createFromTemplate(item.id)}>
+                <strong>{item.label}</strong>
+                <span>{item.mode || 'шаблон'}</span>
+              </button>
+            ))}
+          </div>
+          {catalogState === 'ready' ? (
+            <button type="button" className="secondary" onClick={importDoc}>
+              Импорт
             </button>
-          ))}
-        </div>
+          ) : null}
+        </section>
       ) : (
         <>
           <ModelBuilderToolbar
+            modelName={graph.metadata.name}
             dirty={saveState === 'DIRTY'}
             saveState={saveState}
             provenance={service.provenance}
             busy={busy}
+            checked={validation?.status === 'PASSED'}
             canCompile
             onSave={() => void saveDraft()}
             onCompile={() => void compileNow()}
@@ -508,8 +596,21 @@ export function ModelBuilderPage() {
             onExport={() => void exportDoc()}
             onImport={importDoc}
           />
+          <p className="hint" aria-live="polite">
+            {status}
+          </p>
+          <div className="flow-drawer-toggle">
+            <button type="button" className="secondary" aria-expanded={paletteOpen} onClick={() => setPaletteOpen((open) => !open)}>
+              {paletteOpen ? 'Скрыть узлы' : 'Узлы'}
+            </button>
+            <button type="button" className="secondary" aria-expanded={inspectorOpen} onClick={() => setInspectorOpen((open) => !open)}>
+              {inspectorOpen ? 'Скрыть инспектор' : 'Инспектор'}
+            </button>
+          </div>
           <div className="flow-layout">
-            <NodePalette onAdd={addNode} />
+            <div className={`flow-palette-slot${paletteOpen ? ' is-open' : ''}`}>
+              <NodePalette presentTypes={presentTypes} onAdd={addNode} />
+            </div>
             <ModelBuilderCanvas
               document={graph}
               nodes={nodes}
@@ -517,44 +618,50 @@ export function ModelBuilderPage() {
               onNodesChange={onNodesChangeWrapped}
               onEdgesChange={onEdgesChangeWrapped}
               onConnect={onConnect}
-              onNodeSelect={setSelectedId}
+              onNodeSelect={(id) => {
+                setSelectedId(id)
+                if (id) setInspectorOpen(true)
+              }}
               connectionError={connectionError}
             />
-            <NodeInspector
-              nodeType={selectedType}
-              model={model}
-              modelName={graph.metadata.name}
-              onModelChange={(nextModel) => commitGraph(applyBuilderModelToGraph(graph, nextModel, model), true)}
-              onNameChange={(name) => {
-                const next = cloneGraphDocument(graph)
-                next.metadata.name = name
-                commitGraph(next, false)
-              }}
-            />
+            <div className={`flow-inspector-slot${inspectorOpen ? ' is-open' : ''}`}>
+              <NodeInspector
+                nodeType={selectedType}
+                model={model}
+                modelName={graph.metadata.name}
+                localIssues={diagnostics.filter((item) => item.nodeId === selectedId).map((item) => item.message)}
+                validationMessages={validation?.messages ?? []}
+                validationStatus={validation?.status ?? ''}
+                onModelChange={(nextModel) => commitGraph(applyBuilderModelToGraph(graph, nextModel, model), true)}
+                onNameChange={(name) => {
+                  const next = cloneGraphDocument(graph)
+                  next.metadata.name = name
+                  commitGraph(next, false)
+                }}
+              />
+            </div>
           </div>
-          <DiagnosticsPanel diagnostics={diagnostics} onFocus={(id) => id && setSelectedId(id)} />
+          <DiagnosticsPanel
+            diagnostics={diagnostics}
+            compiled={compiledOnce}
+            validationMessages={validation?.messages ?? []}
+            onFocus={focusNode}
+          />
           <AnalysisPanel
-            targetRtp="96% TARGET"
+            targetRtp="96%"
             theoretical={theoretical}
             empirical={empirical}
             analysisNote={analysisNote}
+            stale={chancesStale}
           />
         </>
       )}
 
-      <StatusRail
-        modelName={graph?.metadata.name || ''}
-        hasWorkspace={Boolean(workspace)}
-        dirty={saveState === 'DIRTY'}
-        checkStatus={validation?.status || ''}
-        chancesReady={theoretical !== 'UNAVAILABLE' && theoretical !== '—'}
-        chancesStale={false}
-        published={published}
-        busy={busy}
-        statusText={status}
-      />
-      {error ? <p className="error">{error}</p> : null}
-      <p className="hint">Версия конструктора {BUILDER_VERSION}</p>
+      {error && catalogState !== 'error' ? (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      ) : null}
     </div>
   )
 }

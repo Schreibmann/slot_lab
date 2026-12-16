@@ -52,6 +52,8 @@ export type SessionInfo = {
   kind: string
   balance: number
   stakePerSpin: number
+  stakeStep: number
+  minStake: number
   roundCount: number
   biggestWin: number
   biggestWinRoundId: string
@@ -201,15 +203,20 @@ export function parseRound(data: unknown): RoundData {
 
 export function parseSession(data: unknown): SessionInfo {
   if (!isRecord(data)) throw new Error('invalid session')
+  const mode = str(data, 'mode')
+  const stakePerSpin = num(data.stake_per_spin)
+  const fallbackStep = mode === 'ALL_WAYS' ? 1 : Math.max(1, stakePerSpin)
   return {
     id: str(data, 'id'),
     kind: str(data, 'kind', 'STANDARD'),
     balance: num(data.balance),
-    stakePerSpin: num(data.stake_per_spin),
+    stakePerSpin,
+    stakeStep: num(data.stake_step, fallbackStep),
+    minStake: num(data.min_stake, mode === 'ALL_WAYS' ? 1 : fallbackStep),
     roundCount: num(data.round_count),
     biggestWin: num(data.biggest_win),
     biggestWinRoundId: str(data, 'biggest_win_round_id'),
-    mode: str(data, 'mode'),
+    mode,
     geometry: str(data, 'geometry'),
   }
 }

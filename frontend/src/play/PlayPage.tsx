@@ -29,7 +29,6 @@ import './play.css'
 type Stops = [number, number, number]
 type Source = CatalogItem['source']
 
-const MIN_SPIN_MS = 700
 const MIN_SPIN_TURBO_MS = 520
 
 function sleep(ms: number): Promise<void> {
@@ -90,20 +89,20 @@ export default function PlayPage() {
   const [busy, setBusy] = useState(false)
   const [opening, setOpening] = useState(false)
   const [auto, setAuto] = useState(false)
-  const [turbo, setTurbo] = useState(false)
   const [error, setError] = useState('')
   const [announce, setAnnounce] = useState('')
   const [statsOpen, setStatsOpen] = useState(false)
+  const [stakeLimits, setStakeLimits] = useState({ up: false, down: false })
 
   const sessionRef = useRef<SessionInfo | null>(null)
   const stageRef = useRef<SlotStage | null>(null)
   const busyRef = useRef(false)
   const autoRef = useRef(false)
-  const turboRef = useRef(false)
   const offlineRef = useRef(offline)
   const stopsRef = useRef<Stops>([0, 0, 0])
   const spinRef = useRef<() => void>(() => {})
   const deepLinkDone = useRef(false)
+  const autoStarted = useRef(false)
 
   useLayoutEffect(() => {
     offlineRef.current = offline
@@ -112,8 +111,7 @@ export default function PlayPage() {
   useLayoutEffect(() => {
     stageRef.current = stageReady ? stage : null
     sessionRef.current = session
-    turboRef.current = turbo
-  }, [stage, stageReady, session, turbo])
+  }, [stage, stageReady, session])
 
   const setAutoBoth = useCallback((value: boolean) => {
     autoRef.current = value
@@ -148,16 +146,24 @@ export default function PlayPage() {
   }, [gate, offline])
 
   useEffect(() => {
-    if (offline) setTurbo(false)
-  }, [offline])
-
-  useEffect(() => {
-    stage?.setTurbo(turbo)
-  }, [stage, turbo])
-
-  useEffect(() => {
     stage?.setReducedMotion(reducedMotion)
   }, [stage, reducedMotion])
+
+  useEffect(() => {
+    if (!session) {
+      setStakeLimits({ up: false, down: false })
+      return
+    }
+    if (offline) {
+      setStakeLimits(emulator.canAdjustStake(session.id))
+      return
+    }
+    const max = 10_000
+    setStakeLimits({
+      up: session.stakePerSpin + session.stakeStep <= max,
+      down: session.stakePerSpin - session.stakeStep >= session.minStake,
+    })
+  }, [session, offline, emulator])
 
   useEffect(() => {
     stage?.setCompact(offline)
@@ -251,13 +257,50 @@ export default function PlayPage() {
   )
 
   useEffect(() => {
-    if (deepLinkDone.current) return
-    deepLinkDone.current = true
+    if (session || opening || catalog.length === 0) return
+
     const version = searchParams.get('version')
     const snapshot = searchParams.get('snapshot')
-    if (version) void openSession('published', version)
-    else if (snapshot) void openSession('preview', snapshot)
-  }, [searchParams, openSession])
+
+    if (!deepLinkDone.current) {
+      deepLinkDone.current = true
+      if (version) {
+        autoStarted.current = true
+        void openSession('published', version)
+        return
+      }
+      if (snapshot) {
+        autoStarted.current = true
+        void openSession('preview', snapshot)
+        return
+      }
+    }
+
+    if (autoStarted.current) return
+    if (version || snapshot) return
+
+    const item = catalog.find((c) => itemKey(c.source, c.id) === selected) ?? catalog[0]
+    if (!item) return
+    autoStarted.current = true
+    void openSession(item.source, item.id)
+  }, [catalog, session, opening, selected, searchParams, openSession])
+
+  useEffect(() => {
+    autoStarted.current = false
+    deepLinkDone.current = false
+    setAutoBoth(false)
+    setSession(null)
+    sessionRef.current = null
+    setPresentation(null)
+    setReadyFor(null)
+    setRounds([])
+    setLedger([])
+    setSelectedRoundId('')
+    setShownBalance(0)
+    setLastWin(0)
+    setAnnounce('')
+    setError('')
+  }, [offline, setAutoBoth])
 
   /** Base result, free spins, big win. Reels must already be landed on round.base. */
   const playOutcome = useCallback(async (s: SlotStage, round: RoundData, cycle: boolean) => {
@@ -269,7 +312,7 @@ export default function PlayPage() {
         const spin = round.bonus[i]
         s.setFreeSpins(`БЕСПЛАТНЫЕ ВРАЩЕНИЯ ${i + 1} / ${round.bonus.length} · ${formatVC(fsWin)} VC`)
         s.startSpin()
-        await sleepUnless(turboRef.current ? 380 : 420, () => s.isHurried)
+        await sleepUnless(380, () => s.isHurried)
         await s.land(spin.stops)
         await s.presentSpin(spin, { cycle: false })
         fsWin += spin.spinPayout
@@ -297,8 +340,7 @@ export default function PlayPage() {
     setLastWin(0)
     setShownBalance(sess.balance - sess.stakePerSpin)
     s.startSpin()
-    const minSpinMs = offlineRef.current || turboRef.current ? MIN_SPIN_TURBO_MS : MIN_SPIN_MS
-    const minSpin = sleepUnless(minSpinMs, () => s.isHurried)
+    const minSpin = sleepUnless(MIN_SPIN_TURBO_MS, () => s.isHurried)
     const key = idempotencyKey()
     let round: RoundData
     let nextSession: SessionInfo
@@ -348,7 +390,7 @@ export default function PlayPage() {
         setAutoBoth(false)
         setError('Автоигра остановлена: недостаточно средств.')
       } else {
-        window.setTimeout(() => spinRef.current(), turboRef.current ? 220 : 280)
+        window.setTimeout(() => spinRef.current(), 220)
       }
     }
   }, [emulator, playOutcome, refreshHistory, setAutoBoth])
@@ -365,7 +407,7 @@ export default function PlayPage() {
       setBusyBoth(true)
       setAnnounce(`#${round.roundIndex}: повтор`)
       s.startSpin()
-      await sleepUnless(turboRef.current ? 380 : 450, () => s.isHurried)
+      await sleepUnless(380, () => s.isHurried)
       await s.land(round.base.stops)
       await playOutcome(s, round, true)
       const last = round.bonus.length > 0 ? round.bonus[round.bonus.length - 1] : round.base
@@ -414,6 +456,30 @@ export default function PlayPage() {
   const published = catalog.filter((c) => c.source === 'published')
   const previews = catalog.filter((c) => c.source === 'preview')
   const selectKnown = selected === '' || selectedItem !== undefined
+  const stakeAdjustable = Boolean(session)
+
+  const adjustStake = (direction: 1 | -1) => {
+    if (!session || busy || opening) return
+    if (offline) {
+      const next = emulator.adjustStake(session.id, direction)
+      setSession(next)
+      sessionRef.current = next
+      return
+    }
+    void (async () => {
+      try {
+        const data = await apiJSON(`/api/v1/sessions/${session.id}/stake`, {
+          method: 'POST',
+          body: JSON.stringify({ direction }),
+        })
+        const next = parseSession(data)
+        setSession(next)
+        sessionRef.current = next
+      } catch (e) {
+        setError(humanError(e))
+      }
+    })()
+  }
 
   return (
     <div className={`play-shell${offline ? ' play-shell--offline' : ''}`}>
@@ -427,7 +493,7 @@ export default function PlayPage() {
           )}
           <p className="lead">
             {offline
-              ? 'Офлайн: результат считает локальная модель 3×5. Конструктор доступен локально, Math Lab скрыт.'
+              ? 'Офлайн: результат считает локальная модель 3×5 — сервер недоступен.'
               : 'Результат каждого спина считает сервер — анимация только показывает его.'}
           </p>
           {offline && (
@@ -439,7 +505,16 @@ export default function PlayPage() {
         <div className="play-header__tools">
           <label className="play-model">
             Модель
-            <select value={selected} onChange={(ev) => setSelected(ev.target.value)} disabled={busy || opening}>
+            <select
+              value={selected}
+              disabled={busy || opening}
+              onChange={(ev) => {
+                const value = ev.target.value
+                setSelected(value)
+                const item = catalog.find((c) => itemKey(c.source, c.id) === value)
+                if (item) void openSession(item.source, item.id)
+              }}
+            >
               {!selectKnown && <option value={selected}>Текущая сессия</option>}
               {catalog.length === 0 && selected === '' && <option value="">Нет опубликованных моделей</option>}
               {published.length > 0 && (
@@ -451,8 +526,8 @@ export default function PlayPage() {
                   ))}
                 </optgroup>
               )}
-              {previews.length > 0 && (
-                <optgroup label={offline ? 'Локальный preview' : 'Preview из конструктора'}>
+              {!offline && previews.length > 0 && (
+                <optgroup label="Preview из конструктора">
                   {previews.map((c) => (
                     <option key={c.id} value={itemKey(c.source, c.id)} title={`${c.label} · ${c.geometry}`}>
                       {c.label} · {c.geometry}
@@ -462,14 +537,6 @@ export default function PlayPage() {
               )}
             </select>
           </label>
-          <button
-            type="button"
-            className="play-start"
-            disabled={!selectedItem || busy || opening}
-            onClick={() => selectedItem && void openSession(selectedItem.source, selectedItem.id)}
-          >
-            {opening ? 'Открываю…' : session ? 'Новая сессия' : 'Начать'}
-          </button>
           {!offline && (
             <label className="token-field">
               Ключ лаборатории
@@ -485,22 +552,32 @@ export default function PlayPage() {
               />
             </label>
           )}
-          <p className="nav-links">
-            <a href="/play/">Эмулятор</a>
-            <span aria-hidden="true">·</span>
-            <a href="/builder/">Конструктор</a>
-            {!offline && (
-              <>
-                <span aria-hidden="true">·</span>
-                <a href="/lab/">Math Lab</a>
-              </>
-            )}
-          </p>
+          {!offline && (
+            <p className="nav-links">
+              <a href="/play/">Эмулятор</a>
+              <span aria-hidden="true">·</span>
+              <a href="/builder/">Конструктор</a>
+              <span aria-hidden="true">·</span>
+              <a href="/lab/">Math Lab</a>
+            </p>
+          )}
         </div>
       </header>
 
       <div className={`play-layout${session ? '' : ' play-layout--solo'}`}>
         <main className="play-main">
+          <HudPanel
+            balance={shownBalance}
+            stake={session?.stakePerSpin ?? 0}
+            lastWin={lastWin}
+            reducedMotion={reducedMotion}
+            sessionKind={session?.kind ?? ''}
+            stakeAdjustable={stakeAdjustable}
+            canStakeUp={stakeLimits.up && !busy && !opening}
+            canStakeDown={stakeLimits.down && !busy && !opening}
+            onStakeUp={() => adjustStake(1)}
+            onStakeDown={() => adjustStake(-1)}
+          />
           <div className={`play-stage-wrap${offline ? ' play-stage-wrap--compact' : ''}`}>
             <div
               className="play-stage"
@@ -515,26 +592,19 @@ export default function PlayPage() {
                   ? `Графика недоступна: ${stageError}`
                   : opening || (session && !stageReady)
                     ? 'Загрузка барабанов…'
-                    : 'Выберите модель и нажмите «Начать»'}
+                    : catalog.length === 0
+                      ? 'Нет доступных моделей'
+                      : 'Загрузка…'}
               </div>
             )}
           </div>
-          <HudPanel
-            balance={shownBalance}
-            stake={session?.stakePerSpin ?? 0}
-            lastWin={lastWin}
-            reducedMotion={reducedMotion}
-            sessionKind={session?.kind ?? ''}
-          />
           <ControlBar
             canSpin={canSpin}
             spinning={busy}
             auto={auto}
-            turbo={turbo}
             compact={offline}
             onSpin={onSpinButton}
             onToggleAuto={toggleAuto}
-            onToggleTurbo={() => setTurbo((t) => !t)}
           />
           {error && (
             <p className="play-error" role="alert">

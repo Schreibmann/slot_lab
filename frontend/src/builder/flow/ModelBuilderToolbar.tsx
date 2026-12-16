@@ -1,8 +1,10 @@
 type Props = {
+  modelName: string
   dirty: boolean
   saveState: string
   provenance: string
   busy: boolean
+  checked: boolean
   canCompile: boolean
   onSave: () => void
   onCompile: () => void
@@ -18,25 +20,66 @@ type Props = {
   onImport: () => void
 }
 
+function saveLabel(saveState: string, dirty: boolean): string {
+  if (saveState === 'SAVING') return 'Сохранение…'
+  if (saveState === 'SAVE_ERROR') return 'Не удалось сохранить'
+  if (saveState === 'CONFLICT') return 'Конфликт ревизии'
+  if (dirty || saveState === 'DIRTY') return 'Есть правки'
+  return 'Сохранено'
+}
+
 export function ModelBuilderToolbar(props: Props) {
   return (
     <div className="flow-toolbar">
-      <span className="hint">
-        {props.provenance === 'local' ? 'Локальный черновик' : 'Серверный черновик'} · {props.saveState}
-        {props.dirty ? ' · есть правки' : ''}
-      </span>
-      <button type="button" className="secondary" onClick={props.onUndo}>Отменить</button>
-      <button type="button" className="secondary" onClick={props.onRedo}>Повторить</button>
-      <button type="button" className="secondary" onClick={props.onDuplicate}>Дублировать узел</button>
-      <button type="button" disabled={props.busy} onClick={props.onSave}>Сохранить</button>
-      <button type="button" disabled={props.busy || !props.canCompile} onClick={props.onCompile}>Скомпилировать</button>
-      <button type="button" disabled={props.busy} onClick={props.onValidate}>Проверить</button>
-      <button type="button" disabled={props.busy} onClick={props.onAnalyze}>Шансы</button>
-      <button type="button" disabled={props.busy} onClick={props.onMonteCarlo}>Monte Carlo</button>
-      <button type="button" disabled={props.busy} onClick={props.onPublish}>Опубликовать</button>
-      <button type="button" disabled={props.busy} onClick={props.onPlay}>Играть</button>
-      <button type="button" className="secondary" onClick={props.onExport}>Экспорт</button>
-      <button type="button" className="secondary" onClick={props.onImport}>Импорт</button>
+      <div className="flow-toolbar__meta">
+        <strong>{props.modelName || 'Без названия'}</strong>
+        <span className="hint">
+          {props.provenance === 'local' ? 'Локальный черновик' : 'Серверный черновик'} · {saveLabel(props.saveState, props.dirty)}
+        </span>
+      </div>
+      <div className="flow-toolbar__group">
+        <button type="button" className="secondary" onClick={props.onUndo}>
+          Отменить
+        </button>
+        <button type="button" className="secondary" onClick={props.onRedo}>
+          Повторить
+        </button>
+        <button type="button" className="secondary" onClick={props.onDuplicate}>
+          Дублировать узел
+        </button>
+        <button type="button" className="secondary" disabled={props.busy} onClick={props.onSave}>
+          Сохранить
+        </button>
+      </div>
+      <div className="flow-toolbar__group flow-toolbar__group--end">
+        <button type="button" className="secondary" disabled={props.busy || !props.canCompile} onClick={props.onCompile}>
+          Собрать модель
+        </button>
+        <button type="button" className="secondary" disabled={props.busy} onClick={props.onAnalyze}>
+          Шансы
+        </button>
+        <button type="button" className="secondary" disabled={props.busy} onClick={props.onMonteCarlo}>
+          Monte Carlo
+        </button>
+        <button type="button" className="secondary" disabled={props.busy} onClick={props.onPublish}>
+          Опубликовать
+        </button>
+        <button type="button" className="secondary" onClick={props.onExport}>
+          Экспорт
+        </button>
+        <button type="button" className="secondary" onClick={props.onImport}>
+          Импорт
+        </button>
+        {props.checked ? (
+          <button type="button" disabled={props.busy} onClick={props.onPlay}>
+            Играть
+          </button>
+        ) : (
+          <button type="button" disabled={props.busy} onClick={props.onValidate}>
+            Проверить
+          </button>
+        )}
+      </div>
     </div>
   )
 }

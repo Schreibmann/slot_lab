@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "targets": {
+    "/builder": {
+      "targetKind": "existing-ui",
+      "projectId": "4f66a294-e814-4bb8-8f5d-6c2df6070c29",
+      "baselineDraftId": "91c726f3-d15c-42e4-a6c7-cb86482476cd",
+      "activeDraftId": "91c726f3-d15c-42e4-a6c7-cb86482476cd",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "88f0eeda-2f9a-4ec1-b9a8-ff1d88f4048d",
+        "afcaf828-bbcc-4743-9026-27081c3e6acd"
+      ],
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "frontend/src/App.css",
+        "frontend/src/builder/flow/ModelBuilderPage.tsx"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "7262ffff42cc03d8ea569fcbb7d1d0e56a3498a5221f7772cb86bf53b673c8e0",
+        "frontend/src/App.css": "a0ad2431990ea11771e5584062185db2ce9c71bcf2ed713608ccfbdbbbbbb15b",
+        "frontend/src/builder/flow/ModelBuilderPage.tsx": "278ccbdde58595ede3b38c21a39d020b6f991ee1934dbd019a3f5f9fb4b6c1b5"
+      },
+      "components": [
+        {
+          "name": "BuilderHeader",
+          "id": "8235ba5e-3cd0-4a0c-83ca-066004c68f31",
+          "sourcePath": "frontend/src/builder/flow/ModelBuilderPage.tsx"
+        }
+      ],
+      "drafts": {
+        "91c726f3-d15c-42e4-a6c7-cb86482476cd": {
+          "title": "Current Builder workspace",
+          "visualDirection": "current reproduction",
+          "currentVersion": 1
+        },
+        "af3d3d15-209e-4db9-860d-6bf6d89100be": {
+          "title": "Builder — precision workbench",
+          "visualDirection": "precision workbench",
+          "parentDraftId": "91c726f3-d15c-42e4-a6c7-cb86482476cd",
+          "currentVersion": 1
+        },
+        "f1da9c6e-3e94-4889-a37b-5bacc20ed29b": {
+          "title": "Builder — instrument cabinet",
+          "visualDirection": "instrument cabinet",
+          "parentDraftId": "91c726f3-d15c-42e4-a6c7-cb86482476cd",
+          "currentVersion": 1
+        }
+      },
+      "updatedAt": "2026-12-16T13:50:00.000Z"
+    },
+    "/play": {
+      "targetKind": "existing-ui",
+      "projectId": "4f66a294-e814-4bb8-8f5d-6c2df6070c29",
+      "baselineDraftId": "a1113ee7-b833-4a4c-b84a-320e54790240",
+      "activeDraftId": "a1113ee7-b833-4a4c-b84a-320e54790240",
+      "designSystemPath": ".superdesign/design-system.md",
+      "referenceIds": [
+        "aa47ca3b-1da8-4c26-98a9-172208dd4eae",
+        "e30f0797-6811-43d1-8e0c-9ad22228e14f"
+      ],
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "frontend/src/App.css",
+        "frontend/src/play/play.css",
+        "frontend/src/play/PlayPage.tsx"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "7262ffff42cc03d8ea569fcbb7d1d0e56a3498a5221f7772cb86bf53b673c8e0",
+        "frontend/src/App.css": "a0ad2431990ea11771e5584062185db2ce9c71bcf2ed713608ccfbdbbbbbb15b",
+        "frontend/src/play/play.css": "814ae585f365a312c1e9f0f890e5ab91eb085d7ff2b5edf3ca5e347c0dc8387e",
+        "frontend/src/play/PlayPage.tsx": "595d29fa1c9cabbb5d237995fe5ecaa130ce3cd265e6bac761575a8521bd451b"
+      },
+      "components": [
+        {
+          "name": "PlayHeader",
+          "id": "72a00dee-2ea4-4033-b9ad-32450a185b02",
+          "sourcePath": "frontend/src/play/PlayPage.tsx"
+        }
+      ],
+      "drafts": {
+        "a1113ee7-b833-4a4c-b84a-320e54790240": {
+          "title": "Current Play in-session",
+          "visualDirection": "current reproduction",
+          "currentVersion": 1
+        },
+        "768e6339-bcc2-4ce9-86c1-3262481e15f8": {
+          "title": "Play — precision workbench",
+          "visualDirection": "precision workbench",
+          "parentDraftId": "a1113ee7-b833-4a4c-b84a-320e54790240",
+          "currentVersion": 1
+        },
+        "0c04e848-081d-4f72-a127-cf4e356d3fd2": {
+          "title": "Play — instrument cabinet",
+          "visualDirection": "instrument cabinet",
+          "parentDraftId": "a1113ee7-b833-4a4c-b84a-320e54790240",
+          "currentVersion": 1
+        }
+      },
+      "updatedAt": "2026-12-16T13:50:00.000Z"
+    }
+  }
+}

@@ -41,6 +41,8 @@ type CommonProps = {
 export function SectionBody(
   props: CommonProps & {
     section: BuilderSectionId
+    featurePart?: 'all' | 'scatter' | 'freeSpins'
+    hideFormActions?: boolean
     templates: Template[]
     onCreateFromTemplate: (templateId: string) => void
     localIssues: string[]
@@ -84,7 +86,7 @@ export function SectionBody(
     case 'paytable':
       return <PaytableSection model={props.model} onChange={props.onChange} />
     case 'features':
-      return <FeaturesSection model={props.model} onChange={props.onChange} />
+      return <FeaturesSection model={props.model} onChange={props.onChange} part={props.featurePart ?? 'all'} />
     case 'scale':
       return (
         <ScaleSection
@@ -93,6 +95,7 @@ export function SectionBody(
           onSave={props.onSave}
           busy={props.busy}
           analysisMetrics={props.analysisMetrics}
+          hideFormActions={props.hideFormActions}
         />
       )
     case 'check':
@@ -105,6 +108,7 @@ export function SectionBody(
           busy={props.busy}
           canCheck={props.canCheck}
           hasWorkspace={props.hasWorkspace}
+          hideFormActions={props.hideFormActions}
         />
       )
     case 'chances':
@@ -187,24 +191,10 @@ function FieldSection(props: { model: BuilderModel; onChange: (m: BuilderModel) 
     })
   }
 
-  function applyMode(mode: 'PAYLINES' | 'ALL_WAYS') {
-    if (mode === props.model.mode) return
-    if (mode === 'PAYLINES' && props.model.lines.length === 0) {
-      const rows = props.model.geometry.visibleRows
-      props.onChange({
-        ...props.model,
-        mode,
-        lines: rows === 5 ? copyLines(PAYLINES_3X5) : copyLines(PAYLINES_3X3),
-      })
-      return
-    }
-    props.onChange({ ...props.model, mode })
-  }
-
   return (
     <div className="section-body">
       <h2>Поле</h2>
-      <p className="hint">Размер видимого поля и способ подсчёта выигрышей.</p>
+      <p className="hint">Размер видимого поля.</p>
       <div className="choice-row">
         <button type="button" className={props.model.geometry.visibleRows === 3 ? 'choice on' : 'choice'} onClick={() => applyGeometry(3)}>
           3×3
@@ -213,17 +203,7 @@ function FieldSection(props: { model: BuilderModel; onChange: (m: BuilderModel) 
           3×5
         </button>
       </div>
-      <div className="choice-row">
-        <button type="button" className={props.model.mode === 'PAYLINES' ? 'choice on' : 'choice'} onClick={() => applyMode('PAYLINES')}>
-          Линии
-        </button>
-        <button type="button" className={props.model.mode === 'ALL_WAYS' ? 'choice on' : 'choice'} onClick={() => applyMode('ALL_WAYS')}>
-          Все пути
-        </button>
-      </div>
-      {props.model.mode === 'ALL_WAYS' ? (
-        <p className="hint">Сейчас доступно {waysCount(props.model.geometry.visibleRows)} путей.</p>
-      ) : null}
+      <p className="hint">Способ подсчёта выигрышей задаётся в узле «Оценка выигрыша».</p>
     </div>
   )
 }
@@ -238,6 +218,7 @@ function SymbolsSection(props: { model: BuilderModel; onChange: (m: BuilderModel
           <div key={sym.id} className="symbol-row">
             <code>{sym.id}</code>
             <input
+              aria-label={`Подпись символа ${sym.id}`}
               value={sym.label}
               onChange={(e) => {
                 const symbols = props.model.symbols.map((s, i) => (i === idx ? { ...s, label: e.target.value } : s))
@@ -245,6 +226,7 @@ function SymbolsSection(props: { model: BuilderModel; onChange: (m: BuilderModel
               }}
             />
             <select
+              aria-label={`Роль символа ${sym.id}`}
               value={sym.role}
               onChange={(e) => {
                 const role = roleFromSelect(e.target.value)
@@ -314,10 +296,36 @@ function StripsSection(props: { model: BuilderModel; onChange: (m: BuilderModel)
 }
 
 function LinesSection(props: { model: BuilderModel; onChange: (m: BuilderModel) => void }) {
+  function applyMode(mode: 'PAYLINES' | 'ALL_WAYS') {
+    if (mode === props.model.mode) return
+    if (mode === 'PAYLINES' && props.model.lines.length === 0) {
+      const rows = props.model.geometry.visibleRows
+      props.onChange({
+        ...props.model,
+        mode,
+        lines: rows === 5 ? copyLines(PAYLINES_3X5) : copyLines(PAYLINES_3X3),
+      })
+      return
+    }
+    props.onChange({ ...props.model, mode })
+  }
+
+  const modeRow = (
+    <div className="choice-row">
+      <button type="button" className={props.model.mode === 'PAYLINES' ? 'choice on' : 'choice'} onClick={() => applyMode('PAYLINES')}>
+        Линии
+      </button>
+      <button type="button" className={props.model.mode === 'ALL_WAYS' ? 'choice on' : 'choice'} onClick={() => applyMode('ALL_WAYS')}>
+        Все пути
+      </button>
+    </div>
+  )
+
   if (props.model.mode === 'ALL_WAYS') {
     return (
       <div className="section-body">
-        <h2>Линии</h2>
+        <h2>Оценка выигрыша</h2>
+        {modeRow}
         <p className="hint">Режим «Все пути»: линии не используются. Сейчас {waysCount(props.model.geometry.visibleRows)} путей.</p>
       </div>
     )
@@ -349,7 +357,8 @@ function LinesSection(props: { model: BuilderModel; onChange: (m: BuilderModel) 
 
   return (
     <div className="section-body">
-      <h2>Линии</h2>
+      <h2>Оценка выигрыша</h2>
+      {modeRow}
       <p className="hint">Для каждой линии выберите ряд на каждом барабане (сверху вниз, начиная с 0).</p>
       <div className="line-actions">
         <button type="button" className="secondary" onClick={addLine}>
@@ -432,11 +441,18 @@ function PaytableSection(props: { model: BuilderModel; onChange: (m: BuilderMode
   )
 }
 
-function FeaturesSection(props: { model: BuilderModel; onChange: (m: BuilderModel) => void }) {
+function FeaturesSection(props: {
+  model: BuilderModel
+  onChange: (m: BuilderModel) => void
+  part: 'all' | 'scatter' | 'freeSpins'
+}) {
+  const showScatter = props.part !== 'freeSpins'
+  const showFreeSpins = props.part !== 'scatter'
   return (
     <div className="section-body">
-      <h2>Бонусы</h2>
-      <p className="hint">Пороги Scatter: сколько символов нужно, какая выплата и сколько бесплатных вращений.</p>
+      <h2>{props.part === 'freeSpins' ? 'Бесплатные вращения' : props.part === 'scatter' ? 'Scatter' : 'Бонусы'}</h2>
+      {showScatter ? <p className="hint">Пороги Scatter: сколько символов нужно, какая выплата и сколько бесплатных вращений.</p> : null}
+      {showScatter ? (
       <div className="tiers">
         {props.model.scatterTiers.map((tier, idx) => (
           <div key={idx} className="tier-row">
@@ -486,6 +502,8 @@ function FeaturesSection(props: { model: BuilderModel; onChange: (m: BuilderMode
           </div>
         ))}
       </div>
+      ) : null}
+      {showFreeSpins ? (
       <label>
         Множитель обычных выигрышей в бесплатных вращениях
         <input
@@ -500,6 +518,7 @@ function FeaturesSection(props: { model: BuilderModel; onChange: (m: BuilderMode
           }
         />
       </label>
+      ) : null}
     </div>
   )
 }
@@ -515,6 +534,7 @@ function ScaleSection(props: {
   onSave: () => void
   busy: boolean
   analysisMetrics: Record<string, unknown> | null
+  hideFormActions?: boolean
 }) {
   const scaleKey = `${props.model.payoutScale.num}/${props.model.payoutScale.den}`
   const [draft, setDraft] = useState(() => ratToDecimal(props.model.payoutScale, 8))
@@ -586,6 +606,16 @@ function ScaleSection(props: {
           подогнать множитель под 96%.
         </p>
       )}
+      {props.hideFormActions ? (
+        <button
+          type="button"
+          className="secondary"
+          disabled={props.busy || rawRtp === null}
+          onClick={() => applyTarget(96)}
+        >
+          Подстроить под 96%
+        </button>
+      ) : (
       <div className="line-actions">
         <button
           type="button"
@@ -599,6 +629,7 @@ function ScaleSection(props: {
           Сохранить
         </button>
       </div>
+      )}
     </div>
   )
 }
@@ -618,6 +649,7 @@ function CheckSection(props: {
   busy: boolean
   canCheck: boolean
   hasWorkspace: boolean
+  hideFormActions?: boolean
 }) {
   const localIssues = meaningfulMessages(props.localIssues)
   const serverIssues = meaningfulMessages(props.validationMessages || [])
@@ -640,10 +672,12 @@ function CheckSection(props: {
   return (
     <div className="section-body">
       <h2>Проверка</h2>
-      <p className="hint">{hint}</p>
+      <p className="hint">{props.hideFormActions ? 'Результаты проверки появляются после «Проверить».' : hint}</p>
+      {props.hideFormActions ? null : (
       <button type="button" disabled={props.busy || !props.canCheck} onClick={props.onCheck}>
         Проверить
       </button>
+      )}
       {passed ? <p className="ok-text">Модель в порядке — можно идти дальше.</p> : null}
       {localIssues.length > 0 ? (
         <ul className="issue-list">

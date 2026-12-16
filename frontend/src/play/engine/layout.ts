@@ -26,12 +26,11 @@ export type LayoutOptions = {
 
 export function computeLayout(rows: number, viewportWidth = 1200, opts: LayoutOptions = {}): StageLayout {
   if (opts.fillWidth) {
-    // Visible gutters inside the single outer gold frame (no per-reel rims).
-    const gap = viewportWidth <= 560 ? 10 : 14
+    const gap = 0
     const padX = viewportWidth <= 560 ? 16 : 22
     const padTop = viewportWidth <= 560 ? 16 : 20
     const padBottom = viewportWidth <= 560 ? 16 : 20
-    const cell = Math.max(48, Math.floor((Math.max(viewportWidth, 200) - padX * 2 - gap * 2) / 3))
+    const cell = Math.max(48, Math.floor((Math.max(viewportWidth, 200) - padX * 2) / 3))
     const reelsHeight = rows * cell
     return {
       rows,
@@ -40,14 +39,14 @@ export function computeLayout(rows: number, viewportWidth = 1200, opts: LayoutOp
       padX,
       padTop,
       padBottom,
-      width: padX * 2 + cell * 3 + gap * 2,
+      width: padX * 2 + cell * 3,
       height: padTop + reelsHeight + padBottom,
       reelsTop: padTop,
       reelsHeight,
     }
   }
   const cell = cellForViewport(rows, viewportWidth)
-  const gap = viewportWidth <= 560 ? 8 : 14
+  const gap = 0
   const padX = viewportWidth <= 560 ? 18 : 34
   const padTop = viewportWidth <= 560 ? 36 : 54
   const padBottom = viewportWidth <= 560 ? 48 : 74
@@ -59,7 +58,7 @@ export function computeLayout(rows: number, viewportWidth = 1200, opts: LayoutOp
     padX,
     padTop,
     padBottom,
-    width: padX * 2 + cell * 3 + gap * 2,
+    width: padX * 2 + cell * 3,
     height: padTop + reelsHeight + padBottom,
     reelsTop: padTop,
     reelsHeight,

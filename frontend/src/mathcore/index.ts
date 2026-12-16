@@ -29,6 +29,8 @@ export {
   findProfile,
   defaultStake,
   stakeContextFor,
+  stakeStep,
+  minStake,
   type ModelProfile,
 } from './profiles'
 export { defaultRuleBook, FREE_SPIN_STANDARD_MULTIPLIER } from './rules'
