@@ -62,6 +62,7 @@ func NewServerWithConfig(emu *emulator.Service, auth *appauth.Service, jobs *sim
 	r.Post("/api/v1/sessions", s.createSession)
 	r.Post("/api/v1/preview-sessions", s.createPreviewSession)
 	r.Get("/api/v1/sessions/{id}", s.getSession)
+	r.Post("/api/v1/sessions/{id}/stake", s.adjustStake)
 	r.Get("/api/v1/sessions/{id}/presentation", s.getPresentation)
 	r.Get("/api/v1/sessions/{id}/ledger", s.listLedger)
 	r.Get("/api/v1/sessions/{id}/rounds", s.listRounds)
@@ -226,6 +227,25 @@ func (s *Server) createPreviewSession(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+type stakeReq struct {
+	Direction int `json:"direction"`
+}
+
+func (s *Server) adjustStake(w http.ResponseWriter, r *http.Request) {
+	id := domem.SessionID(chi.URLParam(r, "id"))
+	var req stakeReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeErr(w, http.StatusBadRequest, "direction required")
+		return
+	}
+	sess, err := s.emu.AdjustStake(id, req.Direction)
+	if err != nil {
+		mapErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.emu.SessionDTO(sess))
+}
+
 func (s *Server) getSession(w http.ResponseWriter, r *http.Request) {
 	id := domem.SessionID(chi.URLParam(r, "id"))
 	sess, err := s.emu.GetSession(id)
@@ -310,6 +330,8 @@ func mapErr(w http.ResponseWriter, err error) {
 		writeErr(w, http.StatusConflict, err.Error())
 	case errors.Is(err, domem.ErrPreviewNotValidated):
 		writeErr(w, http.StatusConflict, err.Error())
+	case errors.Is(err, domem.ErrInvalidStake):
+		writeErr(w, http.StatusBadRequest, err.Error())
 	default:
 		writeErr(w, http.StatusInternalServerError, err.Error())
 	}

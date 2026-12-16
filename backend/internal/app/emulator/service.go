@@ -302,6 +302,35 @@ func (s *Service) openSession(in sessionOpenInput) (emulator.Session, []emulator
 	return sess, append([]emulator.LedgerEntry(nil), st.ledger...), nil
 }
 
+func stakeStep(sess emulator.Session) mathcore.Rat {
+	if sess.Mode == mathcore.EvalPaylines {
+		n := int64(len(sess.Lines))
+		if n < 1 {
+			n = 1
+		}
+		return mathcore.MustRat(n, 1)
+	}
+	return mathcore.MustRat(1, 1)
+}
+
+func minStake(sess emulator.Session) mathcore.Rat {
+	return stakeStep(sess)
+}
+
+func maxStake() mathcore.Rat {
+	return mathcore.MustRat(10_000, 1)
+}
+
+func betPerLineFor(sess emulator.Session) mathcore.Rat {
+	if sess.Mode == mathcore.EvalPaylines && len(sess.Lines) > 0 {
+		bet, err := sess.StakePerSpin.Quo(mathcore.MustRat(int64(len(sess.Lines)), 1))
+		if err == nil {
+			return bet
+		}
+	}
+	return mathcore.MustRat(1, 1)
+}
+
 func defaultStake(def mathcore.ModelDefinition) mathcore.Rat {
 	switch def.Mode {
 	case mathcore.EvalPaylines:
@@ -317,6 +346,33 @@ func defaultStake(def mathcore.ModelDefinition) mathcore.Rat {
 		}
 		return mathcore.MustRat(rows*rows, 1)
 	}
+}
+
+func (s *Service) AdjustStake(id emulator.SessionID, direction int) (emulator.Session, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st, ok := s.sessions[id]
+	if !ok {
+		return emulator.Session{}, emulator.ErrNotFound
+	}
+	if st.session.Status != emulator.SessionActive {
+		return emulator.Session{}, emulator.ErrSessionClosed
+	}
+	if direction != 1 && direction != -1 {
+		return emulator.Session{}, emulator.ErrInvalidStake
+	}
+	step := stakeStep(st.session)
+	next := st.session.StakePerSpin.Add(step)
+	if direction < 0 {
+		next = st.session.StakePerSpin.Sub(step)
+	}
+	if next.Cmp(minStake(st.session)) < 0 || next.Cmp(maxStake()) > 0 {
+		return st.session, nil
+	}
+	st.session.StakePerSpin = next
+	st.session.UpdatedAt = time.Now().UTC()
+	s.persistLocked(st)
+	return st.session, nil
 }
 
 func (s *Service) GetSession(id emulator.SessionID) (emulator.Session, error) {
@@ -391,7 +447,7 @@ func (s *Service) Spin(id emulator.SessionID, idempotencyKey string) (emulator.S
 
 	stake := mathcore.StakeContext{
 		TotalStake:  sess.StakePerSpin,
-		BetPerLine:  mathcore.MustRat(1, 1),
+		BetPerLine:  betPerLineFor(sess),
 		PayoutScale: sess.PayoutScale,
 		Mode:        sess.Mode,
 		Lines:       sess.Lines,
@@ -575,6 +631,8 @@ func (s *Service) SessionDTO(sess emulator.Session) map[string]string {
 		"status":               string(sess.Status),
 		"balance":              sess.Balance.Display(4),
 		"stake_per_spin":       sess.StakePerSpin.Display(4),
+		"stake_step":           stakeStep(sess).Display(4),
+		"min_stake":            minStake(sess).Display(4),
 		"mode":                 string(sess.Mode),
 		"geometry":             fmt.Sprintf("%dx%d", sess.Geometry.ReelCount, sess.Geometry.VisibleRows),
 		"round_count":          fmt.Sprintf("%d", sess.RoundCount),

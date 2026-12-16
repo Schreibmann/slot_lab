@@ -60,9 +60,10 @@ type draftDTO struct {
 	ModelID    string          `json:"model_id"`
 	Name       string          `json:"name"`
 	Revision   int64           `json:"revision"`
-	Definition json.RawMessage `json:"definition"`
-	SourceRef  string          `json:"source_ref,omitempty"`
-	UpdatedAt  time.Time       `json:"updated_at"`
+	Definition    json.RawMessage `json:"definition"`
+	GraphDocument json.RawMessage `json:"graph_document,omitempty"`
+	SourceRef     string          `json:"source_ref,omitempty"`
+	UpdatedAt     time.Time       `json:"updated_at"`
 }
 
 type snapshotDTO struct {
@@ -112,7 +113,7 @@ func toDraftDTO(d authoring.Draft) draftDTO {
 	if len(def) == 0 {
 		def = json.RawMessage(`{}`)
 	}
-	return draftDTO{
+	dto := draftDTO{
 		ID:         string(d.ID),
 		ModelID:    string(d.ModelID),
 		Name:       d.Name,
@@ -121,6 +122,10 @@ func toDraftDTO(d authoring.Draft) draftDTO {
 		SourceRef:  d.SourceRef,
 		UpdatedAt:  d.UpdatedAt,
 	}
+	if len(d.GraphDocument) > 0 {
+		dto.GraphDocument = json.RawMessage(d.GraphDocument)
+	}
+	return dto
 }
 
 func toSnapshotDTO(snap authoring.Snapshot) snapshotDTO {
@@ -367,6 +372,7 @@ type saveDraftReq struct {
 	ExpectedRevision int64           `json:"expected_revision"`
 	Name             string          `json:"name"`
 	Definition       json.RawMessage `json:"definition"`
+	GraphDocument    json.RawMessage `json:"graph_document"`
 }
 
 func (s *Server) saveDraft(w http.ResponseWriter, r *http.Request) {
@@ -382,11 +388,13 @@ func (s *Server) saveDraft(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "definition required")
 		return
 	}
-	draft, err := s.auth.SaveDraft(
+	draft, err := s.auth.SaveDraftWithGraph(
 		authoring.DraftID(chi.URLParam(r, "draftID")),
 		req.ExpectedRevision,
 		[]byte(req.Definition),
 		req.Name,
+		[]byte(req.GraphDocument),
+		req.GraphDocument != nil,
 	)
 	if err != nil {
 		mapAuthoringErr(w, err)

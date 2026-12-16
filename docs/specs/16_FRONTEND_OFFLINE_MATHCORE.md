@@ -1,6 +1,6 @@
 ---
 document_id: SLOT-LAB-FRONTEND-OFFLINE-MATHCORE
-document_version: 1.0.0
+document_version: 1.1.0
 project: SLOT-LAB
 language: en
 status: implemented
@@ -24,7 +24,7 @@ Agents working on the frontend MUST treat this document, together with the Go `i
 
 - where outcomes are computed online vs offline;
 - which profiles the browser may evaluate locally;
-- what UI surfaces exist in offline mode;
+- what UI surfaces exist in offline mode (`/play` and local `/builder`);
 - where the TypeScript code lives.
 
 ## 2. Authority hierarchy
@@ -32,14 +32,14 @@ Agents working on the frontend MUST treat this document, together with the Go `i
 | Context | Outcome authority | Persistence |
 |---|---|---|
 | Server reachable | Go `backend/internal/mathcore` via HTTP emulator API | Server session + ledger |
-| Server unreachable (offline) | TypeScript `frontend/src/mathcore` via `LocalEmulator` | In-memory only (lost on reload) |
+| Server unreachable (offline) | TypeScript `frontend/src/mathcore` via `LocalEmulator` | Play sessions in-memory (lost on reload). Builder drafts in versioned `localStorage` `slotlab.builder.v1` |
 
 Rules:
 
 1. When the API is reachable, the server remains the sole authoritative evaluator for published/preview sessions (ADR-006).
 2. Offline evaluation is a **best-effort local mirror** for lab continuity. It is non-authoritative relative to the server and MUST NOT be presented as a durable ledger, analysis report, or publication result.
 3. The TypeScript mirror MUST follow the same mathematical fixtures as Go for the supported profiles (exact rationals, reference strips, paylines/ways, Scatter/Free Spins). Drift vs Go is a defect.
-4. Exact analysis, Monte Carlo, authoring validation, and publication remain **Go-only**. The TS package is play-path only (spin / paid round).
+4. Exact analysis remains **Go-only**. Offline exact analysis MUST be shown as `UNAVAILABLE`. Offline Monte Carlo MAY run in a Web Worker over the existing 3×5 play-path; it is empirical evidence, not exact analysis. Local builder validation/compile/publication is a non-authoritative demo lifecycle and MUST be labeled local/demo. The TS package is play-path only (spin / paid round).
 
 ## 3. Supported offline profiles
 
@@ -57,7 +57,7 @@ Shared constants match the model specs:
 - stake: 25 VC total (1 per line, or 25 total / 125 ways);
 - initial offline grant: 10 000 VC (same demo amount as the server default).
 
-3×3, custom drafts, preview snapshots, and exact analysis are **out of scope** for the TS mirror.
+3×3 play and 3×3 preview remain **out of scope** for the TS mirror: capability `UNAVAILABLE`. Custom 3×5 graphs MAY compile locally and, if they produce a valid 3×5 definition, MAY be played by `LocalEmulator` after local demo publication. Exact analysis remains out of scope for the TS mirror.
 
 ## 4. Package map (agents)
 
@@ -72,12 +72,13 @@ frontend/src/mathcore/          # pure TS play-path math (no React, no Pixi)
   mathcore.test.ts              # strip checksums, FS round, spin invariants
 
 frontend/src/play/offline/
-  connectivity.ts               # GET /api/v1/catalog probe
+  connectivity.ts               # GET /api/health probe
   localEmulator.ts              # in-memory session/spin/history
   OfflineContext.tsx            # React provider: offline flag + emulator
 
+frontend/src/builder/           # React Flow authoring; offline adapters + local draft store
 frontend/src/play/PlayPage.tsx  # online API or LocalEmulator spin path
-frontend/src/App.tsx            # offline: only /play/*; redirect others
+frontend/src/App.tsx            # offline: /play/* and /builder/*; Math Lab hidden
 ```
 
 Pixi presentation (`frontend/src/play/engine/*`) consumes `Presentation` / `RoundData` shapes from `presentation.ts`. It MUST NOT implement payout rules.
@@ -86,23 +87,24 @@ Pixi presentation (`frontend/src/play/engine/*`) consumes `Presentation` / `Roun
 
 When the connectivity probe fails:
 
-1. The SPA enters **emulator-only** mode.
-2. Routes `/builder/*`, `/lab/*`, and any non-play path redirect to `/play/`.
-3. `ModelBuilder` is not mounted.
-4. Play header hides Constructor / Math Lab links and the lab gate-token field.
-5. Catalog shows only the two local 3×5 profiles (labels marked offline).
+1. The SPA stays in local/offline mode using the existing `OfflineProvider` probe. There is no second mode switch.
+2. Routes `/play/*` and `/builder/*` remain available. `/lab/*` and other unknown paths still fall through to `/play/`.
+3. Graph Model Builder mounts locally: edit graph, compile/validate, save/load drafts, local demo publish.
+4. Play header keeps Constructor; Math Lab links and the lab gate-token field are hidden.
+5. Catalog shows the two local 3×5 profiles plus locally published demo versions and unpublished local previews. Local entries MUST be labeled local/demo.
 6. Copy states that outcomes are computed by the local 3×5 model.
-7. Session kind is `OFFLINE`. History/ledger exist only in memory for that tab session.
+7. Session kind is `OFFLINE` (or `PREVIEW` for local unpublished snapshots). History/ledger exist only in memory for that tab session. Editing a draft MUST NOT mutate an already created session.
+8. Offline exact analysis is `UNAVAILABLE`. Offline 3×3 preview/play is `UNAVAILABLE`.
 
-When the probe succeeds, behavior is unchanged from the server-authoritative emulator (full nav, builder, lab token, API spins).
+When the probe succeeds, behavior is unchanged from the server-authoritative emulator (full nav, builder, lab token, API spins). API errors MUST NOT silently switch the client to offline or create a hidden local copy.
 
 Mid-session silent switching between online and offline for the same session ID is forbidden. An online spin failure keeps the existing rollback UX; it does not invent a local outcome for a server session.
 
 ## 6. Connectivity probe
 
-- Probe: `GET /api/v1/catalog` with a short abort timeout (~2.5s).
-- Reachable if the response is OK **or** HTTP 401/403 (gate token required still means the server exists).
-- Network error / abort → offline.
+- Probe: `GET /api/health` with a short abort timeout (~2.5s).
+- Reachable if the response is OK and JSON `status` is `ok`.
+- Network error / abort / non-OK → offline.
 
 ## 7. Parity and testing expectations
 

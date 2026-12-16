@@ -82,9 +82,9 @@ func (s *AuthoringStore) CreateDraft(d authoring.Draft) error {
 	ctx, cancel := s.ctx()
 	defer cancel()
 	_, err := s.pool.Exec(ctx, `
-INSERT INTO drafts(id, model_id, name, revision, definition, source_ref, updated_at)
-VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7)`,
-		string(d.ID), string(d.ModelID), d.Name, d.Revision, string(d.Definition), d.SourceRef, d.UpdatedAt.UTC())
+INSERT INTO drafts(id, model_id, name, revision, definition, graph_document, source_ref, updated_at)
+VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8)`,
+		string(d.ID), string(d.ModelID), d.Name, d.Revision, string(d.Definition), nullableJSON(d.GraphDocument), d.SourceRef, d.UpdatedAt.UTC())
 	return mapUnique(err)
 }
 
@@ -93,11 +93,11 @@ func (s *AuthoringStore) GetDraft(id authoring.DraftID) (authoring.Draft, error)
 	defer cancel()
 	var d authoring.Draft
 	var sid, mid string
-	var def []byte
+	var def, graph []byte
 	err := s.pool.QueryRow(ctx, `
-SELECT id, model_id, name, revision, definition, source_ref, updated_at
+SELECT id, model_id, name, revision, definition, graph_document, source_ref, updated_at
 FROM drafts WHERE id=$1`, string(id),
-	).Scan(&sid, &mid, &d.Name, &d.Revision, &def, &d.SourceRef, &d.UpdatedAt)
+	).Scan(&sid, &mid, &d.Name, &d.Revision, &def, &graph, &d.SourceRef, &d.UpdatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return authoring.Draft{}, authoring.ErrNotFound
 	}
@@ -107,6 +107,7 @@ FROM drafts WHERE id=$1`, string(id),
 	d.ID = authoring.DraftID(sid)
 	d.ModelID = authoring.ModelID(mid)
 	d.Definition = def
+	d.GraphDocument = graph
 	return d, nil
 }
 
@@ -114,9 +115,9 @@ func (s *AuthoringStore) UpdateDraft(d authoring.Draft, expectedRevision int64) 
 	ctx, cancel := s.ctx()
 	defer cancel()
 	tag, err := s.pool.Exec(ctx, `
-UPDATE drafts SET name=$1, revision=$2, definition=$3::jsonb, source_ref=$4, updated_at=$5
-WHERE id=$6 AND revision=$7`,
-		d.Name, d.Revision, string(d.Definition), d.SourceRef, d.UpdatedAt.UTC(), string(d.ID), expectedRevision)
+UPDATE drafts SET name=$1, revision=$2, definition=$3::jsonb, graph_document=$4::jsonb, source_ref=$5, updated_at=$6
+WHERE id=$7 AND revision=$8`,
+		d.Name, d.Revision, string(d.Definition), nullableJSON(d.GraphDocument), d.SourceRef, d.UpdatedAt.UTC(), string(d.ID), expectedRevision)
 	if err != nil {
 		return err
 	}
@@ -134,7 +135,7 @@ func (s *AuthoringStore) ListDraftsByModel(modelID authoring.ModelID) ([]authori
 	ctx, cancel := s.ctx()
 	defer cancel()
 	rows, err := s.pool.Query(ctx, `
-SELECT id, model_id, name, revision, definition, source_ref, updated_at
+SELECT id, model_id, name, revision, definition, graph_document, source_ref, updated_at
 FROM drafts WHERE model_id=$1 ORDER BY updated_at`, string(modelID))
 	if err != nil {
 		return nil, err
@@ -505,18 +506,26 @@ type draftRows interface {
 	Err() error
 }
 
+func nullableJSON(raw []byte) any {
+	if len(raw) == 0 {
+		return nil
+	}
+	return string(raw)
+}
+
 func scanDrafts(rows draftRows) ([]authoring.Draft, error) {
 	out := make([]authoring.Draft, 0)
 	for rows.Next() {
 		var d authoring.Draft
 		var sid, mid string
-		var def []byte
-		if err := rows.Scan(&sid, &mid, &d.Name, &d.Revision, &def, &d.SourceRef, &d.UpdatedAt); err != nil {
+		var def, graph []byte
+		if err := rows.Scan(&sid, &mid, &d.Name, &d.Revision, &def, &graph, &d.SourceRef, &d.UpdatedAt); err != nil {
 			return nil, err
 		}
 		d.ID = authoring.DraftID(sid)
 		d.ModelID = authoring.ModelID(mid)
 		d.Definition = def
+		d.GraphDocument = graph
 		out = append(out, d)
 	}
 	return out, rows.Err()

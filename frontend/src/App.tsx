@@ -7,26 +7,10 @@ import './App.css'
 const PlayPage = lazy(() => import('./play/PlayPage'))
 
 function AppRoutes() {
-  const { ready, offline } = useOfflineMode()
+  const { ready } = useOfflineMode()
 
   if (!ready) {
     return <p className="play-loading">Проверка связи с сервером…</p>
-  }
-
-  if (offline) {
-    return (
-      <Routes>
-        <Route
-          path="/play/*"
-          element={
-            <Suspense fallback={<p className="play-loading">Загрузка эмулятора…</p>}>
-              <PlayPage />
-            </Suspense>
-          }
-        />
-        <Route path="*" element={<Navigate to="/play/" replace />} />
-      </Routes>
-    )
   }
 
   return (

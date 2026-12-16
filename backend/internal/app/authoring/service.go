@@ -75,6 +75,19 @@ func (s *Service) createModelWithDefinition(name string, definition []byte, sour
 }
 
 func (s *Service) SaveDraft(draftID authoring.DraftID, expectedRevision int64, definition []byte, name string) (authoring.Draft, error) {
+	return s.SaveDraftWithGraph(draftID, expectedRevision, definition, name, nil, false)
+}
+
+const maxGraphDocumentBytes = 512_000
+
+func (s *Service) SaveDraftWithGraph(
+	draftID authoring.DraftID,
+	expectedRevision int64,
+	definition []byte,
+	name string,
+	graphDocument []byte,
+	graphProvided bool,
+) (authoring.Draft, error) {
 	cur, err := s.store.GetDraft(draftID)
 	if err != nil {
 		return authoring.Draft{}, err
@@ -90,6 +103,17 @@ func (s *Service) SaveDraft(draftID authoring.DraftID, expectedRevision int64, d
 	next.Definition = append([]byte(nil), definition...)
 	if name != "" {
 		next.Name = name
+	}
+	if graphProvided {
+		if len(graphDocument) > maxGraphDocumentBytes {
+			return authoring.Draft{}, authoring.ErrInvariant
+		}
+		if len(graphDocument) > 0 && !json.Valid(graphDocument) {
+			return authoring.Draft{}, authoring.ErrInvariant
+		}
+		next.GraphDocument = append([]byte(nil), graphDocument...)
+	} else {
+		next.GraphDocument = append([]byte(nil), cur.GraphDocument...)
 	}
 	next.UpdatedAt = s.now().UTC()
 	if err := s.store.UpdateDraft(next, expectedRevision); err != nil {
@@ -232,8 +256,9 @@ func (s *Service) CloneDraft(sourceDraftID authoring.DraftID) (authoring.Draft, 
 		ModelID:    src.ModelID,
 		Name:       src.Name + " copy",
 		Revision:   1,
-		Definition: append([]byte(nil), src.Definition...),
-		SourceRef:  fmt.Sprintf("draft:%s@%d", src.ID, src.Revision),
+		Definition:    append([]byte(nil), src.Definition...),
+		GraphDocument: append([]byte(nil), src.GraphDocument...),
+		SourceRef:     fmt.Sprintf("draft:%s@%d", src.ID, src.Revision),
 		UpdatedAt:  now,
 	}
 	if err := s.store.CreateDraft(clone); err != nil {

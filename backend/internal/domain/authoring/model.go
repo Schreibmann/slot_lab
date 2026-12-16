@@ -13,9 +13,10 @@ type Draft struct {
 	ModelID      ModelID
 	Name         string
 	Revision     int64
-	Definition   []byte // canonical JSON of model definition
-	SourceRef    string // optional provenance
-	UpdatedAt    time.Time
+	Definition    []byte // canonical JSON of model definition
+	GraphDocument []byte // optional authoring graph; excluded from math hash
+	SourceRef     string // optional provenance
+	UpdatedAt     time.Time
 }
 
 type Snapshot struct {

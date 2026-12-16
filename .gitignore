@@ -1,5 +1,6 @@
 # Local agent / SDD scratch
 .superpowers/
+.superdesign/tmp/
 
 # Go
 backend/bin/

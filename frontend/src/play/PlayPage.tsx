@@ -29,7 +29,6 @@ import './play.css'
 type Stops = [number, number, number]
 type Source = CatalogItem['source']
 
-const MIN_SPIN_MS = 700
 const MIN_SPIN_TURBO_MS = 520
 
 function sleep(ms: number): Promise<void> {
@@ -55,6 +54,7 @@ function humanError(e: unknown): string {
   if (/insufficient/i.test(msg)) return 'Недостаточно средств для ставки. Начните новую сессию.'
   if (/unauthorized|forbidden|token/i.test(msg)) return 'Нужен ключ лаборатории (поле справа вверху).'
   if (/not found/i.test(msg)) return 'Модель или сессия не найдена.'
+  if (/3 reels × 3 rows/i.test(msg)) return msg
   return msg
 }
 
@@ -89,16 +89,15 @@ export default function PlayPage() {
   const [busy, setBusy] = useState(false)
   const [opening, setOpening] = useState(false)
   const [auto, setAuto] = useState(false)
-  const [turbo, setTurbo] = useState(false)
   const [error, setError] = useState('')
   const [announce, setAnnounce] = useState('')
   const [statsOpen, setStatsOpen] = useState(false)
+  const [stakeLimits, setStakeLimits] = useState({ up: false, down: false })
 
   const sessionRef = useRef<SessionInfo | null>(null)
   const stageRef = useRef<SlotStage | null>(null)
   const busyRef = useRef(false)
   const autoRef = useRef(false)
-  const turboRef = useRef(false)
   const offlineRef = useRef(offline)
   const stopsRef = useRef<Stops>([0, 0, 0])
   const spinRef = useRef<() => void>(() => {})
@@ -112,8 +111,7 @@ export default function PlayPage() {
   useLayoutEffect(() => {
     stageRef.current = stageReady ? stage : null
     sessionRef.current = session
-    turboRef.current = turbo
-  }, [stage, stageReady, session, turbo])
+  }, [stage, stageReady, session])
 
   const setAutoBoth = useCallback((value: boolean) => {
     autoRef.current = value
@@ -148,16 +146,24 @@ export default function PlayPage() {
   }, [gate, offline])
 
   useEffect(() => {
-    if (offline) setTurbo(false)
-  }, [offline])
-
-  useEffect(() => {
-    stage?.setTurbo(turbo)
-  }, [stage, turbo])
-
-  useEffect(() => {
     stage?.setReducedMotion(reducedMotion)
   }, [stage, reducedMotion])
+
+  useEffect(() => {
+    if (!session) {
+      setStakeLimits({ up: false, down: false })
+      return
+    }
+    if (offline) {
+      setStakeLimits(emulator.canAdjustStake(session.id))
+      return
+    }
+    const max = 10_000
+    setStakeLimits({
+      up: session.stakePerSpin + session.stakeStep <= max,
+      down: session.stakePerSpin - session.stakeStep >= session.minStake,
+    })
+  }, [session, offline, emulator])
 
   useEffect(() => {
     stage?.setCompact(offline)
@@ -208,7 +214,7 @@ export default function PlayPage() {
       setAnnounce('')
       try {
         if (offline) {
-          const created = emulator.createSession(id)
+          const created = source === 'preview' ? emulator.createPreviewSession(id) : emulator.createSession(id)
           const sess = created.session
           const p = created.presentation
           stopsRef.current = randomStops(p)
@@ -306,7 +312,7 @@ export default function PlayPage() {
         const spin = round.bonus[i]
         s.setFreeSpins(`БЕСПЛАТНЫЕ ВРАЩЕНИЯ ${i + 1} / ${round.bonus.length} · ${formatVC(fsWin)} VC`)
         s.startSpin()
-        await sleepUnless(turboRef.current ? 380 : 420, () => s.isHurried)
+        await sleepUnless(380, () => s.isHurried)
         await s.land(spin.stops)
         await s.presentSpin(spin, { cycle: false })
         fsWin += spin.spinPayout
@@ -334,8 +340,7 @@ export default function PlayPage() {
     setLastWin(0)
     setShownBalance(sess.balance - sess.stakePerSpin)
     s.startSpin()
-    const minSpinMs = offlineRef.current || turboRef.current ? MIN_SPIN_TURBO_MS : MIN_SPIN_MS
-    const minSpin = sleepUnless(minSpinMs, () => s.isHurried)
+    const minSpin = sleepUnless(MIN_SPIN_TURBO_MS, () => s.isHurried)
     const key = idempotencyKey()
     let round: RoundData
     let nextSession: SessionInfo
@@ -385,7 +390,7 @@ export default function PlayPage() {
         setAutoBoth(false)
         setError('Автоигра остановлена: недостаточно средств.')
       } else {
-        window.setTimeout(() => spinRef.current(), turboRef.current ? 220 : 280)
+        window.setTimeout(() => spinRef.current(), 220)
       }
     }
   }, [emulator, playOutcome, refreshHistory, setAutoBoth])
@@ -402,7 +407,7 @@ export default function PlayPage() {
       setBusyBoth(true)
       setAnnounce(`#${round.roundIndex}: повтор`)
       s.startSpin()
-      await sleepUnless(turboRef.current ? 380 : 450, () => s.isHurried)
+      await sleepUnless(380, () => s.isHurried)
       await s.land(round.base.stops)
       await playOutcome(s, round, true)
       const last = round.bonus.length > 0 ? round.bonus[round.bonus.length - 1] : round.base
@@ -451,15 +456,29 @@ export default function PlayPage() {
   const published = catalog.filter((c) => c.source === 'published')
   const previews = catalog.filter((c) => c.source === 'preview')
   const selectKnown = selected === '' || selectedItem !== undefined
-  const stakeAdjustable = Boolean(offline && session)
-  const stakeLimits =
-    stakeAdjustable && session ? emulator.canAdjustStake(session.id) : { up: false, down: false }
+  const stakeAdjustable = Boolean(session)
 
   const adjustStake = (direction: 1 | -1) => {
-    if (!offline || !session || busy || opening) return
-    const next = emulator.adjustStake(session.id, direction)
-    setSession(next)
-    sessionRef.current = next
+    if (!session || busy || opening) return
+    if (offline) {
+      const next = emulator.adjustStake(session.id, direction)
+      setSession(next)
+      sessionRef.current = next
+      return
+    }
+    void (async () => {
+      try {
+        const data = await apiJSON(`/api/v1/sessions/${session.id}/stake`, {
+          method: 'POST',
+          body: JSON.stringify({ direction }),
+        })
+        const next = parseSession(data)
+        setSession(next)
+        sessionRef.current = next
+      } catch (e) {
+        setError(humanError(e))
+      }
+    })()
   }
 
   return (
@@ -583,11 +602,9 @@ export default function PlayPage() {
             canSpin={canSpin}
             spinning={busy}
             auto={auto}
-            turbo={turbo}
             compact={offline}
             onSpin={onSpinButton}
             onToggleAuto={toggleAuto}
-            onToggleTurbo={() => setTurbo((t) => !t)}
           />
           {error && (
             <p className="play-error" role="alert">

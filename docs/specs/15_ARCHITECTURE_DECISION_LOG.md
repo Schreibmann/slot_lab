@@ -268,14 +268,16 @@ A technology preference expressed in an implementation discussion does not super
 
 **Status:** Accepted
 
-**Decision:** Maintain a TypeScript play-path mathematical mirror under `frontend/src/mathcore` that implements the reference 3×5 Paylines and All Ways profiles for local spins when the lab HTTP API is unreachable. Go `internal/mathcore` remains the sole authoritative kernel for online sessions, validation, exact analysis, Monte Carlo, and publication. Offline mode exposes **only** the `/play` emulator shell (no Model Builder, no Math Lab UI).
+**Decision:** Maintain a TypeScript play-path mathematical mirror under `frontend/src/mathcore` that implements the reference 3×5 Paylines and All Ways profiles for local spins when the lab HTTP API is unreachable. Go `internal/mathcore` remains the sole authoritative kernel for online sessions, validation, exact analysis, Monte Carlo, and publication. Offline mode exposes `/play` and a local graph Model Builder (`/builder`). Math Lab UI remains hidden offline. Offline exact analysis is `UNAVAILABLE`. Local builder drafts persist in versioned browser storage; game sessions stay in-memory.
 
 **Rationale:** Private-lab operators need a usable graphical emulator without a running Go process. Duplicating the full analytical surface in the browser would increase drift risk; a narrow play-path mirror with strip checksum and spin/round parity tests keeps offline continuity without replacing the server kernel.
 
 **Consequences:**
 
 - ADR-002 / ADR-006 remain in force for online play: the client must not invent outcomes for server sessions.
-- Offline outcomes are non-authoritative, in-memory, and clearly labeled; they MUST NOT feed publication, analysis reports, or durable ledgers.
+- Offline outcomes are non-authoritative, in-memory, and clearly labeled; they MUST NOT feed server publication, analysis reports, or durable ledgers.
+- Local builder publication is a demo/local catalog entry for the offline emulator only.
 - The TS mirror MUST use exact rational arithmetic (bigint numerator/denominator) on payout paths and MUST match reference strip SHA-256 checksums.
-- Supported offline profiles are only `ref-3x5-paylines-v1` and `ref-3x5-allways-v1`.
-- Normative detail: `docs/specs/16_FRONTEND_OFFLINE_MATHCORE.md`.
+- Supported offline play profiles include the builtin `ref-3x5-paylines-v1` and `ref-3x5-allways-v1` plus locally compiled 3×5 definitions. 3×3 offline play is `UNAVAILABLE`.
+- Authoring graph documents MAY be stored on API drafts as `graph_document`; mathematical hashes remain definition-only.
+- Normative detail: `docs/specs/16_FRONTEND_OFFLINE_MATHCORE.md` and `docs/specs/SLOT_LAB_MODEL_BUILDER_SPEC/`.

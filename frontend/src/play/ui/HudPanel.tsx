@@ -7,7 +7,7 @@ type Props = {
   lastWin: number
   reducedMotion: boolean
   sessionKind: string
-  /** Show ± stake controls (offline sessions). */
+  /** Show ± stake controls. */
   stakeAdjustable?: boolean
   canStakeUp?: boolean
   canStakeDown?: boolean

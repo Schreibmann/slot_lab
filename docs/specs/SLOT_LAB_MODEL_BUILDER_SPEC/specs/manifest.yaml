@@ -1,0 +1,16 @@
+project: SLOT-LAB
+package: MODEL-BUILDER-REACT-FLOW-SPEC
+version: 1.0.0
+created: 2026-12-15
+languages:
+  specifications: en
+  root_readme: ru
+core_requirements:
+  - preserve_existing_offline_mode
+  - preserve_existing_api_mode
+  - reuse_existing_mode_resolution
+  - compile_graph_to_existing_model_definition
+  - reuse_existing_mathematical_engine
+  - no_user_executable_code
+  - immutable_model_versions
+  - virtual_credits_only
