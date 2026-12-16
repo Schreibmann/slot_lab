@@ -50,4 +50,4 @@ Merging a PR that only touches `backend/` or `docs/` does not deploy.
 
 - Do not add a second Vercel project for `backend/`.
 - Do not put Go build steps in this workflow.
-- Offline emulator-only shell is the normal UX on the Vercel URL unless a separate API origin is later introduced (out of scope here).
+- Offline shell with `/play` and local `/builder` is the normal UX on the Vercel URL unless a separate API origin is later introduced (out of scope here). Math Lab remains unavailable without an API.

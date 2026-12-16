@@ -7,7 +7,7 @@ const POLL_MS = 4000
 type OfflineContextValue = {
   /** True once the first connectivity probe finished. */
   ready: boolean
-  /** True when the lab API is unreachable — emulator-only shell. */
+  /** True when the lab API is unreachable — local emulator and local builder. */
   offline: boolean
   emulator: LocalEmulator
 }

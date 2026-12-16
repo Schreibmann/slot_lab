@@ -12,6 +12,8 @@ import {
   type RoundResult,
   type SpinResult,
 } from '../../mathcore'
+import { localDraftStore } from '../../builder/infrastructure/local-draft-store'
+import { profileFromDefinition } from '../../builder/infrastructure/profile-from-definition'
 import type {
   CatalogItem,
   LedgerItem,
@@ -75,14 +77,49 @@ function roundToData(id: string, roundIndex: number, round: RoundResult, balance
 }
 
 export function offlineCatalog(): CatalogItem[] {
-  return allOfflineProfiles().map((p) => ({
+  const builtin = allOfflineProfiles().map((p) => ({
     id: p.versionId,
     label: `${p.label} (офлайн)`,
     mode: p.mode,
-    geometry: `${p.geometry.reelCount}x${p.geometry.visibleRows}`,
-    source: 'published',
+    geometry: `${p.geometry.reelCount}×${p.geometry.visibleRows}`,
+    source: 'published' as const,
   }))
+  const local = localDraftStore.listPublishedVersions().map((v) => ({
+    id: v.id,
+    label: `${v.label} (локальная demo-публикация)`,
+    mode: typeof v.definition.mode === 'string' ? v.definition.mode : 'PAYLINES',
+    geometry: geometryLabel(v.definition),
+    source: 'published' as const,
+  }))
+  const previews = localDraftStore.listLocalPreviews().map((s) => ({
+    id: s.id,
+    label: `Preview · ${s.contentHash.slice(0, 8)} (локальный черновик)`,
+    mode: typeof s.definition.mode === 'string' ? s.definition.mode : 'PAYLINES',
+    geometry: geometryLabel(s.definition),
+    source: 'preview' as const,
+  }))
+  return [...builtin, ...local, ...previews]
 }
+
+function geometryLabel(definition: unknown): string {
+  if (!definition || typeof definition !== 'object' || Array.isArray(definition)) return '3×5'
+  if (!('geometry' in definition) || !definition.geometry || typeof definition.geometry !== 'object' || Array.isArray(definition.geometry)) {
+    return '3×5'
+  }
+  const rows = 'visible_rows' in definition.geometry ? definition.geometry.visible_rows : 5
+  return rows === 3 ? '3 reels × 3 rows' : '3 reels × 5 rows'
+}
+
+function resolveOfflineProfile(versionId: string): ModelProfile | null {
+  const builtin = findProfile(versionId)
+  if (builtin) return builtin
+  const local = localDraftStore.getVersion(versionId)
+  if (!local || !local.published) return null
+  return profileFromDefinition(local.id, `${local.label} · hash ${local.contentHash.slice(0, 8)}`, local.definition)
+}
+
+export const OFFLINE_3X3_UNAVAILABLE =
+  'Офлайн-превью 3 reels × 3 rows недоступно: TS-зеркало поддерживает только 3 reels × 5 rows.'
 
 /** In-memory emulator backed by the TypeScript 3×5 mathcore. */
 export class LocalEmulator {
@@ -93,48 +130,14 @@ export class LocalEmulator {
     presentation: Presentation
     ledger: LedgerItem[]
   } {
-    const profile = findProfile(versionId)
+    const local = localDraftStore.getVersion(versionId)
+    if (local && local.published && profileFromDefinition(local.id, local.label, local.definition) === null) {
+      throw new Error(OFFLINE_3X3_UNAVAILABLE)
+    }
+    const profile = resolveOfflineProfile(versionId)
     if (!profile) throw new Error('Модель не найдена в офлайн-каталоге.')
 
-    const stakeExact = defaultStake(profile)
-    const balanceExact = Rat.must(INITIAL_BALANCE, 1)
-    const sessionId = newId('offline')
-    const grantEntry: LedgerItem = {
-      id: newId('led'),
-      type: 'GRANT',
-      amount: balanceExact.toDisplayNumber(4),
-      roundId: '',
-      createdAt: new Date().toISOString(),
-    }
-
-    const session: SessionInfo = {
-      id: sessionId,
-      kind: 'OFFLINE',
-      balance: balanceExact.toDisplayNumber(4),
-      stakePerSpin: stakeExact.toDisplayNumber(4),
-      roundCount: 0,
-      biggestWin: 0,
-      biggestWinRoundId: '',
-      mode: profile.mode,
-      geometry: `${profile.geometry.reelCount}x${profile.geometry.visibleRows}`,
-    }
-
-    const st: SessionState = {
-      profile,
-      session,
-      balanceExact,
-      stakeExact,
-      rounds: [],
-      ledger: [grantEntry],
-      biggestWinExact: Rat.zero(),
-    }
-    this.sessions.set(sessionId, st)
-
-    return {
-      session: { ...session },
-      presentation: this.presentationOf(st),
-      ledger: st.ledger.slice(),
-    }
+    return this.createSessionFromProfile(profile, 'OFFLINE')
   }
 
   presentation(sessionId: string): Presentation {
@@ -210,6 +213,57 @@ export class LocalEmulator {
 
   ledger(sessionId: string): LedgerItem[] {
     return this.require(sessionId).ledger.slice()
+  }
+
+  createPreviewSession(snapshotId: string): {
+    session: SessionInfo
+    presentation: Presentation
+    ledger: LedgerItem[]
+  } {
+    const snap = localDraftStore.getSnapshot(snapshotId)
+    if (!snap) throw new Error('Локальный preview-снимок не найден.')
+    const profile = profileFromDefinition(snapshotId, `Preview ${snap.contentHash.slice(0, 8)}`, snap.definition)
+    if (!profile) throw new Error(OFFLINE_3X3_UNAVAILABLE)
+    return this.createSessionFromProfile(profile, 'PREVIEW')
+  }
+
+  private createSessionFromProfile(profile: ModelProfile, kind: string) {
+    const stakeExact = defaultStake(profile)
+    const balanceExact = Rat.must(INITIAL_BALANCE, 1)
+    const sessionId = newId('offline')
+    const grantEntry: LedgerItem = {
+      id: newId('led'),
+      type: 'GRANT',
+      amount: balanceExact.toDisplayNumber(4),
+      roundId: '',
+      createdAt: new Date().toISOString(),
+    }
+    const session: SessionInfo = {
+      id: sessionId,
+      kind,
+      balance: balanceExact.toDisplayNumber(4),
+      stakePerSpin: stakeExact.toDisplayNumber(4),
+      roundCount: 0,
+      biggestWin: 0,
+      biggestWinRoundId: '',
+      mode: profile.mode,
+      geometry: `${profile.geometry.reelCount}x${profile.geometry.visibleRows}`,
+    }
+    const st: SessionState = {
+      profile,
+      session,
+      balanceExact,
+      stakeExact,
+      rounds: [],
+      ledger: [grantEntry],
+      biggestWinExact: Rat.zero(),
+    }
+    this.sessions.set(sessionId, st)
+    return {
+      session: { ...session },
+      presentation: this.presentationOf(st),
+      ledger: st.ledger.slice(),
+    }
   }
 
   private require(sessionId: string): SessionState {

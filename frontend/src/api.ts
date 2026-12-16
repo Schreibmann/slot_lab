@@ -17,6 +17,7 @@ export type Draft = {
   name: string
   revision: number
   definition?: unknown
+  graph_document?: unknown
   source_ref?: string
 }
 
@@ -141,6 +142,7 @@ export function parseDraft(data: unknown): Draft {
     name: requireString(data, 'name'),
     revision: requireNumber(data, 'revision'),
     definition: data.definition,
+    graph_document: data.graph_document,
     source_ref: typeof data.source_ref === 'string' ? data.source_ref : undefined,
   }
 }

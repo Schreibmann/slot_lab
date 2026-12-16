@@ -151,6 +151,37 @@ func TestFailedValidationCannotVersion(t *testing.T) {
 	}
 }
 
+func TestSaveDraftGraphDoesNotChangeSnapshotHash(t *testing.T) {
+	svc := appauth.NewService(memory.NewAuthoringStore())
+	_, draft, err := svc.CreateModel("demo")
+	if err != nil {
+		t.Fatal(err)
+	}
+	def := validDefinitionJSON(t)
+	draft, err = svc.SaveDraft(draft.ID, draft.Revision, def, "src")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap1, err := svc.CreateSnapshot(draft.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft, err = svc.SaveDraftWithGraph(draft.ID, draft.Revision, def, "src", []byte(`{"schemaVersion":1,"metadata":{"name":"src"},"nodes":[],"edges":[]}`), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(draft.GraphDocument) == 0 {
+		t.Fatal("expected graph_document to persist")
+	}
+	snap2, err := svc.CreateSnapshot(draft.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if snap1.ContentHash != snap2.ContentHash {
+		t.Fatal("layout/graph save must not change math hash")
+	}
+}
+
 func TestCloneDraft(t *testing.T) {
 	svc := appauth.NewService(memory.NewAuthoringStore())
 	_, draft, err := svc.CreateModel("demo")

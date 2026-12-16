@@ -1,0 +1,777 @@
+{
+  "schemaVersion": 1,
+  "builderVersion": "1.0.0",
+  "metadata": {
+    "name": "Reference 3×5 Paylines"
+  },
+  "nodes": [
+    {
+      "id": "geometry-1",
+      "type": "model.geometry",
+      "position": {
+        "x": 80,
+        "y": 80
+      },
+      "config": {
+        "reelCount": 3,
+        "visibleRowCount": 5,
+        "profileId": "slot-lab-3x5-paylines-25-v1"
+      }
+    },
+    {
+      "id": "symbols-1",
+      "type": "model.symbolCatalog",
+      "position": {
+        "x": 80,
+        "y": 280
+      },
+      "config": {
+        "symbols": [
+          {
+            "id": "CHERRY",
+            "label": "Вишня",
+            "role": "REGULAR"
+          },
+          {
+            "id": "LEMON",
+            "label": "Лимон",
+            "role": "REGULAR"
+          },
+          {
+            "id": "GRAPE",
+            "label": "Виноград",
+            "role": "REGULAR"
+          },
+          {
+            "id": "BELL",
+            "label": "Колокол",
+            "role": "REGULAR"
+          },
+          {
+            "id": "CLOVER",
+            "label": "Клевер",
+            "role": "REGULAR"
+          },
+          {
+            "id": "SEVEN",
+            "label": "Семёрка",
+            "role": "REGULAR"
+          },
+          {
+            "id": "WILD",
+            "label": "Wild",
+            "role": "WILD"
+          },
+          {
+            "id": "SCATTER",
+            "label": "Scatter",
+            "role": "SCATTER"
+          }
+        ]
+      }
+    },
+    {
+      "id": "reels-1",
+      "type": "model.reelStrips",
+      "position": {
+        "x": 380,
+        "y": 160
+      },
+      "config": {
+        "strips": [
+          [
+            "CHERRY",
+            "CHERRY",
+            "LEMON",
+            "BELL",
+            "BELL",
+            "GRAPE",
+            "CHERRY",
+            "SEVEN",
+            "CHERRY",
+            "WILD",
+            "LEMON",
+            "CHERRY",
+            "BELL",
+            "GRAPE",
+            "LEMON",
+            "LEMON",
+            "CLOVER",
+            "CLOVER",
+            "BELL",
+            "SCATTER",
+            "BELL",
+            "CHERRY",
+            "BELL",
+            "CLOVER",
+            "LEMON",
+            "CHERRY",
+            "SEVEN",
+            "GRAPE",
+            "LEMON",
+            "GRAPE",
+            "CHERRY",
+            "SEVEN",
+            "LEMON",
+            "BELL",
+            "GRAPE",
+            "CLOVER",
+            "GRAPE",
+            "LEMON",
+            "CHERRY",
+            "CHERRY",
+            "SEVEN",
+            "LEMON",
+            "CHERRY",
+            "CHERRY",
+            "LEMON",
+            "LEMON",
+            "SEVEN",
+            "BELL",
+            "BELL",
+            "GRAPE",
+            "CHERRY",
+            "GRAPE",
+            "GRAPE",
+            "LEMON",
+            "CHERRY",
+            "SEVEN",
+            "WILD",
+            "SEVEN",
+            "GRAPE",
+            "CLOVER",
+            "WILD",
+            "CLOVER",
+            "GRAPE",
+            "BELL",
+            "BELL",
+            "CHERRY",
+            "LEMON",
+            "CLOVER",
+            "LEMON",
+            "SCATTER",
+            "CHERRY",
+            "WILD",
+            "WILD",
+            "WILD",
+            "SEVEN",
+            "CHERRY",
+            "CHERRY",
+            "CHERRY",
+            "CHERRY",
+            "SCATTER",
+            "CHERRY",
+            "CLOVER",
+            "LEMON",
+            "GRAPE",
+            "CHERRY",
+            "GRAPE",
+            "CLOVER",
+            "LEMON",
+            "CHERRY",
+            "BELL",
+            "CHERRY",
+            "CLOVER",
+            "LEMON",
+            "GRAPE",
+            "BELL",
+            "SEVEN",
+            "GRAPE",
+            "LEMON",
+            "LEMON",
+            "CLOVER"
+          ],
+          [
+            "SCATTER",
+            "SCATTER",
+            "GRAPE",
+            "BELL",
+            "BELL",
+            "LEMON",
+            "CHERRY",
+            "LEMON",
+            "LEMON",
+            "LEMON",
+            "CHERRY",
+            "CLOVER",
+            "LEMON",
+            "CHERRY",
+            "CHERRY",
+            "WILD",
+            "SCATTER",
+            "SEVEN",
+            "BELL",
+            "CLOVER",
+            "GRAPE",
+            "GRAPE",
+            "CHERRY",
+            "BELL",
+            "BELL",
+            "GRAPE",
+            "CHERRY",
+            "LEMON",
+            "LEMON",
+            "LEMON",
+            "WILD",
+            "BELL",
+            "LEMON",
+            "SEVEN",
+            "CHERRY",
+            "CHERRY",
+            "LEMON",
+            "GRAPE",
+            "BELL",
+            "LEMON",
+            "CHERRY",
+            "CLOVER",
+            "BELL",
+            "SCATTER",
+            "CHERRY",
+            "CLOVER",
+            "LEMON",
+            "GRAPE",
+            "CLOVER",
+            "GRAPE",
+            "CLOVER",
+            "GRAPE",
+            "SEVEN",
+            "CLOVER",
+            "LEMON",
+            "SEVEN",
+            "CLOVER",
+            "CHERRY",
+            "CHERRY",
+            "SEVEN",
+            "BELL",
+            "SEVEN",
+            "CHERRY",
+            "GRAPE",
+            "CHERRY",
+            "WILD",
+            "CHERRY",
+            "LEMON",
+            "SEVEN",
+            "BELL",
+            "CHERRY",
+            "LEMON",
+            "GRAPE",
+            "GRAPE",
+            "CLOVER",
+            "GRAPE",
+            "WILD",
+            "SEVEN",
+            "WILD",
+            "CHERRY",
+            "GRAPE",
+            "LEMON",
+            "CLOVER",
+            "BELL",
+            "GRAPE",
+            "GRAPE",
+            "CHERRY",
+            "SEVEN",
+            "GRAPE",
+            "WILD",
+            "BELL",
+            "SEVEN",
+            "CLOVER",
+            "CHERRY",
+            "CHERRY",
+            "BELL",
+            "LEMON",
+            "LEMON",
+            "BELL",
+            "CLOVER"
+          ],
+          [
+            "SEVEN",
+            "WILD",
+            "CLOVER",
+            "BELL",
+            "SCATTER",
+            "LEMON",
+            "SCATTER",
+            "BELL",
+            "GRAPE",
+            "CHERRY",
+            "BELL",
+            "GRAPE",
+            "SCATTER",
+            "CLOVER",
+            "CLOVER",
+            "WILD",
+            "LEMON",
+            "GRAPE",
+            "CLOVER",
+            "CHERRY",
+            "CHERRY",
+            "SEVEN",
+            "BELL",
+            "LEMON",
+            "LEMON",
+            "CLOVER",
+            "LEMON",
+            "SEVEN",
+            "CHERRY",
+            "BELL",
+            "SEVEN",
+            "GRAPE",
+            "LEMON",
+            "CHERRY",
+            "BELL",
+            "GRAPE",
+            "CHERRY",
+            "LEMON",
+            "CHERRY",
+            "SEVEN",
+            "LEMON",
+            "CLOVER",
+            "LEMON",
+            "LEMON",
+            "GRAPE",
+            "BELL",
+            "GRAPE",
+            "SEVEN",
+            "LEMON",
+            "SEVEN",
+            "BELL",
+            "SEVEN",
+            "SEVEN",
+            "CLOVER",
+            "BELL",
+            "WILD",
+            "CHERRY",
+            "CLOVER",
+            "LEMON",
+            "CHERRY",
+            "BELL",
+            "SEVEN",
+            "CHERRY",
+            "GRAPE",
+            "CLOVER",
+            "LEMON",
+            "LEMON",
+            "GRAPE",
+            "GRAPE",
+            "WILD",
+            "LEMON",
+            "SCATTER",
+            "GRAPE",
+            "LEMON",
+            "LEMON",
+            "CLOVER",
+            "LEMON",
+            "CHERRY",
+            "CHERRY",
+            "CLOVER",
+            "SEVEN",
+            "CHERRY",
+            "BELL",
+            "CHERRY",
+            "GRAPE",
+            "CHERRY",
+            "BELL",
+            "GRAPE",
+            "WILD",
+            "WILD",
+            "GRAPE",
+            "CLOVER",
+            "GRAPE",
+            "CHERRY",
+            "CHERRY",
+            "BELL",
+            "BELL",
+            "CHERRY",
+            "WILD",
+            "BELL"
+          ]
+        ],
+        "stopSelection": "UNIFORM"
+      }
+    },
+    {
+      "id": "evaluation-1",
+      "type": "model.evaluation",
+      "position": {
+        "x": 380,
+        "y": 400
+      },
+      "config": {
+        "mode": "PAYLINES",
+        "lines": [
+          [
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            1,
+            1
+          ],
+          [
+            2,
+            2,
+            2
+          ],
+          [
+            3,
+            3,
+            3
+          ],
+          [
+            4,
+            4,
+            4
+          ],
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            2,
+            1,
+            0
+          ],
+          [
+            1,
+            2,
+            3
+          ],
+          [
+            3,
+            2,
+            1
+          ],
+          [
+            2,
+            3,
+            4
+          ],
+          [
+            4,
+            3,
+            2
+          ],
+          [
+            0,
+            0,
+            1
+          ],
+          [
+            1,
+            0,
+            0
+          ],
+          [
+            1,
+            1,
+            2
+          ],
+          [
+            2,
+            1,
+            1
+          ],
+          [
+            2,
+            2,
+            3
+          ],
+          [
+            3,
+            2,
+            2
+          ],
+          [
+            3,
+            3,
+            4
+          ],
+          [
+            4,
+            3,
+            3
+          ],
+          [
+            1,
+            0,
+            1
+          ],
+          [
+            3,
+            4,
+            3
+          ],
+          [
+            2,
+            1,
+            2
+          ],
+          [
+            2,
+            3,
+            2
+          ],
+          [
+            0,
+            2,
+            4
+          ],
+          [
+            4,
+            2,
+            0
+          ]
+        ]
+      }
+    },
+    {
+      "id": "paytable-1",
+      "type": "model.paytable",
+      "position": {
+        "x": 680,
+        "y": 260
+      },
+      "config": {
+        "awards": {
+          "CHERRY": {
+            "num": 2,
+            "den": 1
+          },
+          "LEMON": {
+            "num": 2,
+            "den": 1
+          },
+          "GRAPE": {
+            "num": 3,
+            "den": 1
+          },
+          "BELL": {
+            "num": 4,
+            "den": 1
+          },
+          "CLOVER": {
+            "num": 6,
+            "den": 1
+          },
+          "SEVEN": {
+            "num": 10,
+            "den": 1
+          },
+          "WILD": {
+            "num": 15,
+            "den": 1
+          }
+        },
+        "stakeBasis": "TOTAL_STAKE"
+      }
+    },
+    {
+      "id": "scatter-1",
+      "type": "feature.scatter",
+      "position": {
+        "x": 680,
+        "y": 500
+      },
+      "config": {
+        "tiers": [
+          {
+            "minCount": 5,
+            "awardMult": 30,
+            "freeSpins": 20
+          },
+          {
+            "minCount": 4,
+            "awardMult": 8,
+            "freeSpins": 12
+          },
+          {
+            "minCount": 3,
+            "awardMult": 2,
+            "freeSpins": 8
+          }
+        ],
+        "stakeBasis": "TOTAL_STAKE"
+      }
+    },
+    {
+      "id": "free-spins-1",
+      "type": "feature.freeSpins",
+      "position": {
+        "x": 980,
+        "y": 500
+      },
+      "config": {
+        "freeSpinStandardMult": 2,
+        "allowScatterRetrigger": false,
+        "awards": [
+          {
+            "minCount": 5,
+            "freeSpins": 20
+          },
+          {
+            "minCount": 4,
+            "freeSpins": 12
+          },
+          {
+            "minCount": 3,
+            "freeSpins": 8
+          }
+        ]
+      }
+    },
+    {
+      "id": "payout-policy-1",
+      "type": "model.payoutPolicy",
+      "position": {
+        "x": 980,
+        "y": 260
+      },
+      "config": {
+        "payoutScale": {
+          "num": 26706518965135916,
+          "den": 10000000000000000
+        },
+        "targetRtp": 0.96,
+        "capabilities": [
+          "circular_reel_strips",
+          "paylines",
+          "wild_substitution",
+          "scatter_awards",
+          "free_spins_non_retrigger",
+          "exact_rational_payouts"
+        ]
+      }
+    },
+    {
+      "id": "output-1",
+      "type": "model.output",
+      "position": {
+        "x": 1280,
+        "y": 340
+      },
+      "config": {}
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "source": "geometry-1",
+      "sourceHandle": "geometry",
+      "target": "reels-1",
+      "targetHandle": "geometry"
+    },
+    {
+      "id": "e2",
+      "source": "symbols-1",
+      "sourceHandle": "symbols",
+      "target": "reels-1",
+      "targetHandle": "symbols"
+    },
+    {
+      "id": "e3",
+      "source": "geometry-1",
+      "sourceHandle": "geometry",
+      "target": "evaluation-1",
+      "targetHandle": "geometry"
+    },
+    {
+      "id": "e4",
+      "source": "symbols-1",
+      "sourceHandle": "symbols",
+      "target": "paytable-1",
+      "targetHandle": "symbols"
+    },
+    {
+      "id": "e5",
+      "source": "symbols-1",
+      "sourceHandle": "symbols",
+      "target": "scatter-1",
+      "targetHandle": "symbols"
+    },
+    {
+      "id": "e6",
+      "source": "scatter-1",
+      "sourceHandle": "scatter",
+      "target": "free-spins-1",
+      "targetHandle": "scatter"
+    },
+    {
+      "id": "e7",
+      "source": "evaluation-1",
+      "sourceHandle": "evaluation",
+      "target": "payout-policy-1",
+      "targetHandle": "evaluation"
+    },
+    {
+      "id": "e8",
+      "source": "paytable-1",
+      "sourceHandle": "paytable",
+      "target": "payout-policy-1",
+      "targetHandle": "paytable"
+    },
+    {
+      "id": "e9",
+      "source": "free-spins-1",
+      "sourceHandle": "features",
+      "target": "payout-policy-1",
+      "targetHandle": "features"
+    },
+    {
+      "id": "e10",
+      "source": "geometry-1",
+      "sourceHandle": "geometry",
+      "target": "output-1",
+      "targetHandle": "geometry"
+    },
+    {
+      "id": "e11",
+      "source": "reels-1",
+      "sourceHandle": "reels",
+      "target": "output-1",
+      "targetHandle": "reels"
+    },
+    {
+      "id": "e12",
+      "source": "evaluation-1",
+      "sourceHandle": "evaluation",
+      "target": "output-1",
+      "targetHandle": "evaluation"
+    },
+    {
+      "id": "e13",
+      "source": "paytable-1",
+      "sourceHandle": "paytable",
+      "target": "output-1",
+      "targetHandle": "paytable"
+    },
+    {
+      "id": "e14",
+      "source": "scatter-1",
+      "sourceHandle": "scatter",
+      "target": "output-1",
+      "targetHandle": "scatter"
+    },
+    {
+      "id": "e15",
+      "source": "free-spins-1",
+      "sourceHandle": "features",
+      "target": "output-1",
+      "targetHandle": "features"
+    },
+    {
+      "id": "e16",
+      "source": "payout-policy-1",
+      "sourceHandle": "payoutPolicy",
+      "target": "output-1",
+      "targetHandle": "payoutPolicy"
+    }
+  ],
+  "viewport": {
+    "x": 0,
+    "y": 0,
+    "zoom": 0.7
+  }
+}

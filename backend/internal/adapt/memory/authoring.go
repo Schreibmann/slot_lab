@@ -68,7 +68,7 @@ func (s *AuthoringStore) CreateDraft(d authoring.Draft) error {
 	if _, ok := s.drafts[d.ID]; ok {
 		return authoring.ErrInvariant
 	}
-	s.drafts[d.ID] = d
+	s.drafts[d.ID] = cloneDraft(d)
 	return nil
 }
 
@@ -79,7 +79,13 @@ func (s *AuthoringStore) GetDraft(id authoring.DraftID) (authoring.Draft, error)
 	if !ok {
 		return authoring.Draft{}, authoring.ErrNotFound
 	}
-	return d, nil
+	return cloneDraft(d), nil
+}
+
+func cloneDraft(d authoring.Draft) authoring.Draft {
+	d.Definition = append([]byte(nil), d.Definition...)
+	d.GraphDocument = append([]byte(nil), d.GraphDocument...)
+	return d
 }
 
 func (s *AuthoringStore) UpdateDraft(d authoring.Draft, expectedRevision int64) error {
@@ -92,7 +98,7 @@ func (s *AuthoringStore) UpdateDraft(d authoring.Draft, expectedRevision int64) 
 	if cur.Revision != expectedRevision {
 		return authoring.ErrRevisionConflict
 	}
-	s.drafts[d.ID] = d
+	s.drafts[d.ID] = cloneDraft(d)
 	return nil
 }
 
@@ -102,7 +108,7 @@ func (s *AuthoringStore) ListDraftsByModel(modelID authoring.ModelID) ([]authori
 	out := make([]authoring.Draft, 0)
 	for _, d := range s.drafts {
 		if d.ModelID == modelID {
-			out = append(out, d)
+			out = append(out, cloneDraft(d))
 		}
 	}
 	return out, nil

@@ -162,11 +162,11 @@ When the browser cannot reach the lab HTTP API, the React client MAY open an **o
 
 Offline local sessions:
 
-- use session kind `OFFLINE` and builtin reference 3×5 catalog entries only;
+- use session kind `OFFLINE` and the local catalog (builtin 3×5 profiles plus locally published demo versions);
 - keep balance, rounds, and ledger in browser memory only (not durable across reloads or devices);
 - MUST be clearly labeled in the UI as local/offline evaluation;
 - MUST NOT be mixed into a server session mid-flight (no silent switch of authority for the same session ID);
-- MUST NOT expose Model Builder or Math Lab routes/UI while offline (emulator-only shell).
+- MAY expose the local Model Builder while offline; MUST NOT expose Math Lab UI while offline.
 
 Offline local sessions are outside the durable server ledger and recovery rules in Sections 8–11. Full normative detail: `16_FRONTEND_OFFLINE_MATHCORE.md`.
 

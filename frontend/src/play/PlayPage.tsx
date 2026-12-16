@@ -55,6 +55,7 @@ function humanError(e: unknown): string {
   if (/insufficient/i.test(msg)) return 'Недостаточно средств для ставки. Начните новую сессию.'
   if (/unauthorized|forbidden|token/i.test(msg)) return 'Нужен ключ лаборатории (поле справа вверху).'
   if (/not found/i.test(msg)) return 'Модель или сессия не найдена.'
+  if (/3 reels × 3 rows/i.test(msg)) return msg
   return msg
 }
 
@@ -207,7 +208,7 @@ export default function PlayPage() {
       setAnnounce('')
       try {
         if (offline) {
-          const created = emulator.createSession(id)
+          const created = source === 'preview' ? emulator.createPreviewSession(id) : emulator.createSession(id)
           const sess = created.session
           const p = created.presentation
           stopsRef.current = randomStops(p)
@@ -426,7 +427,7 @@ export default function PlayPage() {
           )}
           <p className="lead">
             {offline
-              ? 'Офлайн: результат считает локальная модель 3×5 — сервер недоступен.'
+              ? 'Офлайн: результат считает локальная модель 3×5. Конструктор доступен локально, Math Lab скрыт.'
               : 'Результат каждого спина считает сервер — анимация только показывает его.'}
           </p>
           {offline && (
@@ -450,8 +451,8 @@ export default function PlayPage() {
                   ))}
                 </optgroup>
               )}
-              {!offline && previews.length > 0 && (
-                <optgroup label="Preview из конструктора">
+              {previews.length > 0 && (
+                <optgroup label={offline ? 'Локальный preview' : 'Preview из конструктора'}>
                   {previews.map((c) => (
                     <option key={c.id} value={itemKey(c.source, c.id)} title={`${c.label} · ${c.geometry}`}>
                       {c.label} · {c.geometry}
@@ -484,15 +485,17 @@ export default function PlayPage() {
               />
             </label>
           )}
-          {!offline && (
-            <p className="nav-links">
-              <a href="/play/">Эмулятор</a>
-              <span aria-hidden="true">·</span>
-              <a href="/builder/">Конструктор</a>
-              <span aria-hidden="true">·</span>
-              <a href="/lab/">Math Lab</a>
-            </p>
-          )}
+          <p className="nav-links">
+            <a href="/play/">Эмулятор</a>
+            <span aria-hidden="true">·</span>
+            <a href="/builder/">Конструктор</a>
+            {!offline && (
+              <>
+                <span aria-hidden="true">·</span>
+                <a href="/lab/">Math Lab</a>
+              </>
+            )}
+          </p>
         </div>
       </header>
 
