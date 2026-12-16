@@ -603,7 +603,6 @@ function ScaleSection(props: {
   analysisMetrics: Record<string, unknown> | null
   hideFormActions?: boolean
 }) {
-  const _scaleKey = `${props.model.payoutScale.num}/${props.model.payoutScale.den}`
   const [draft, setDraft] = useState(() => ratToDecimal(props.model.payoutScale, 8))
   useEffect(() => {
     setDraft(ratToDecimal(props.model.payoutScale, 8))
