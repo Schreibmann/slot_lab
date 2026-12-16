@@ -1,5 +1,5 @@
-import { paletteEntries } from '../graph/node-registry'
 import type { BuilderNodeType } from '../graph/graph-schema'
+import { paletteEntries } from '../graph/node-registry'
 
 type Props = {
   presentTypes: readonly BuilderNodeType[]

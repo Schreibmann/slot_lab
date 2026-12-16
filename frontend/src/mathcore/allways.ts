@@ -1,6 +1,6 @@
-import { Rat } from './rat'
 import { bestStandardAward } from './match'
 import { paylineGridRows, type StandardWin } from './paylines'
+import { Rat } from './rat'
 import type { RuleBook } from './rules'
 import type { SymbolId } from './symbol'
 
@@ -31,7 +31,11 @@ export function evaluateAllWays(
   let total = Rat.zero()
   for (let i = 0; i < ways.length; i++) {
     const way = ways[i]
-    const cells: [SymbolId, SymbolId, SymbolId] = [grid[0][way[0]], grid[1][way[1]], grid[2][way[2]]]
+    const cells: [SymbolId, SymbolId, SymbolId] = [
+      grid[0][way[0]],
+      grid[1][way[1]],
+      grid[2][way[2]],
+    ]
     const best = bestStandardAward(cells, rules)
     if (!best) continue
     const award = best.mult.mul(betPerWay).mul(payoutScale)

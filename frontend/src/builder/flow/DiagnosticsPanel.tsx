@@ -21,13 +21,17 @@ export function DiagnosticsPanel({ diagnostics, compiled, validationMessages, on
   return (
     <section className="flow-diagnostics" aria-live="polite">
       <h2>Проверка графа</h2>
-      {!compiled ? <p className="hint">Соберите модель, чтобы увидеть замечания по связям и настройкам.</p> : null}
+      {!compiled ? (
+        <p className="hint">Соберите модель, чтобы увидеть замечания по связям и настройкам.</p>
+      ) : null}
       {compiled && diagnostics.length === 0 && messages.length === 0 ? (
         <p className="hint">Замечаний по графу нет.</p>
       ) : null}
       <ul className="issue-list">
-        {diagnostics.map((item, index) => (
-          <li key={`${item.code}-${index}`}>
+        {diagnostics.map((item) => (
+          <li
+            key={`${item.code}:${item.nodeId ?? ''}:${item.edgeId ?? ''}:${item.fieldPath ?? ''}:${item.message}`}
+          >
             <button type="button" className="secondary" onClick={() => onFocus(item.nodeId)}>
               {SEVERITY_LABEL[item.severity]}: {item.message}
             </button>

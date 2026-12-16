@@ -2,7 +2,11 @@ import { Texture } from 'pixi.js'
 import type { SymbolInfo } from '../presentation'
 import { COIN_SVG, fallbackSymbolSvg, SYMBOL_SVG } from './symbols'
 
-export async function rasterizeSvg(svg: string, width: number, height: number): Promise<HTMLCanvasElement> {
+export async function rasterizeSvg(
+  svg: string,
+  width: number,
+  height: number,
+): Promise<HTMLCanvasElement> {
   const img = new Image()
   img.decoding = 'async'
   img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
@@ -25,7 +29,11 @@ export class SymbolAtlas {
   private textures = new Map<string, Texture>()
   coin: Texture = Texture.EMPTY
 
-  static async build(symbols: SymbolInfo[], stripIds: string[], pixelSize: number): Promise<SymbolAtlas> {
+  static async build(
+    symbols: SymbolInfo[],
+    stripIds: string[],
+    pixelSize: number,
+  ): Promise<SymbolAtlas> {
     const atlas = new SymbolAtlas()
     const labels = new Map(symbols.map((s) => [s.id, s.label]))
     const ids = new Set<string>([...symbols.map((s) => s.id), ...stripIds])

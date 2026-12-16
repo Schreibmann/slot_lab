@@ -1,5 +1,5 @@
 import { Rat } from './rat'
-import { scatterAwardOf, type RuleBook } from './rules'
+import { type RuleBook, scatterAwardOf } from './rules'
 import { SYMBOL_SCATTER, type SymbolId } from './symbol'
 
 export function countScatter(grid: SymbolId[][]): number {

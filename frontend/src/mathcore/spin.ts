@@ -5,8 +5,8 @@ import { evaluatePaylines, type StandardWin } from './paylines'
 import { MathcoreError, Rat } from './rat'
 import { allowsScatterRetrigger, freeSpinMult, type RuleBook } from './rules'
 import { countScatter, scatterOutcomeWithRules } from './scatter'
-import type { SymbolId } from './symbol'
 import type { ReelStrips } from './strips'
+import type { SymbolId } from './symbol'
 
 export type EvalMode = 'PAYLINES' | 'ALL_WAYS'
 

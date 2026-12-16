@@ -1,5 +1,11 @@
-import { errorDiag, type BuilderDiagnostic } from './diagnostics'
-import { GRAPH_SCHEMA_VERSION, isRecord, parseGraphDocument, type BuilderGraphDocument, type GraphParseResult } from './graph-schema'
+import { type BuilderDiagnostic, errorDiag } from './diagnostics'
+import {
+  type BuilderGraphDocument,
+  GRAPH_SCHEMA_VERSION,
+  type GraphParseResult,
+  isRecord,
+  parseGraphDocument,
+} from './graph-schema'
 
 export function migrateGraphDocument(input: unknown, rawBytes?: number): GraphParseResult {
   if (!isRecord(input)) {
@@ -9,7 +15,10 @@ export function migrateGraphDocument(input: unknown, rawBytes?: number): GraphPa
     return parseGraphDocument(input, rawBytes)
   }
   const diagnostics: BuilderDiagnostic[] = [
-    errorDiag('GRAPH_SCHEMA_VERSION', 'Неподдерживаемая версия схемы графа. Явная миграция недоступна.'),
+    errorDiag(
+      'GRAPH_SCHEMA_VERSION',
+      'Неподдерживаемая версия схемы графа. Явная миграция недоступна.',
+    ),
   ]
   return { ok: false, diagnostics }
 }

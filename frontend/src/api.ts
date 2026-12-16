@@ -103,8 +103,7 @@ export async function apiJSON(path: string, opts: RequestInit = {}): Promise<unk
   const res = await fetch(path, { ...opts, headers })
   const data: unknown = await res.json().catch(() => ({}))
   if (!res.ok) {
-    const message =
-      isRecord(data) && typeof data.error === 'string' ? data.error : res.statusText
+    const message = isRecord(data) && typeof data.error === 'string' ? data.error : res.statusText
     throw new Error(message)
   }
   return data

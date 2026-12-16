@@ -1,15 +1,15 @@
-import { useCallback, useMemo } from 'react'
 import {
   Background,
-  Controls,
-  MiniMap,
-  ReactFlow,
   type Connection,
+  Controls,
   type Edge,
+  MiniMap,
   type Node,
   type OnEdgesChange,
   type OnNodesChange,
+  ReactFlow,
 } from '@xyflow/react'
+import { useCallback, useMemo } from 'react'
 import '@xyflow/react/dist/style.css'
 import type { BuilderNodeData } from '../graph/graph-document-mapper'
 import type { BuilderGraphDocument } from '../graph/graph-schema'
@@ -30,7 +30,13 @@ type Props = {
 export function ModelBuilderCanvas(props: Props) {
   const isValidConnection = useCallback(
     (connection: Connection | Edge) => {
-      if (!connection.source || !connection.target || !connection.sourceHandle || !connection.targetHandle) return false
+      if (
+        !connection.source ||
+        !connection.target ||
+        !connection.sourceHandle ||
+        !connection.targetHandle
+      )
+        return false
       return checkConnection(
         props.document,
         connection.source,
@@ -62,7 +68,9 @@ export function ModelBuilderCanvas(props: Props) {
         fitView
         defaultViewport={defaultViewport}
         deleteKeyCode={['Backspace', 'Delete']}
-        onBeforeDelete={async () => window.confirm('Удалить выбранные элементы графа? Удаление можно отменить.')}
+        onBeforeDelete={async () =>
+          window.confirm('Удалить выбранные элементы графа? Удаление можно отменить.')
+        }
       >
         <Background />
         <MiniMap />

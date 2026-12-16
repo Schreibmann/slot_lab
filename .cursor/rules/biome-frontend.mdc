@@ -1,0 +1,33 @@
+---
+description: Write frontend code to satisfy frontend/biome.json (lint + format)
+globs: frontend/**/*.{ts,tsx,js,jsx,css,json}
+alwaysApply: false
+---
+
+# Biome compliance (frontend)
+
+Source of truth: `frontend/biome.json`. Before finishing frontend edits, the code must pass `npm run lint` / `npm run check` in `frontend/`.
+
+## Formatter (match biome.json)
+
+- Indent: 2 spaces; line width 100
+- Quotes: single; semicolons as needed; trailing commas: all
+- Prefer Biome organize-imports over hand-sorted imports
+
+## Lint habits (recommended + react domain)
+
+- Use `**` instead of `Math.pow`
+- Prefer `Math.min` / `Math.max` over ternary min/max
+- Prefer optional chaining over `x && x.y`
+- Prefer `const`; use `import type` for type-only imports
+- `forEach` callbacks must not return a value (use block body / `for…of`)
+- Do not use array index as React `key` when a stable id exists; for fixed grids use a stable string that includes the index only as position identity (e.g. `row-${row}`) and prefer content-based keys for lists
+- Respect `react-hooks/exhaustive-deps` — include real deps or justify with a Biome suppression only when intentional
+- Interactive elements: keyboard handlers with click handlers; prefer semantic HTML (`button`, `role` that matches ARIA props)
+- SVGs that are real UI images need accessible text (`title` / `aria-label`); `public/**/*.svg` is excluded in `biome.json` (favicon/sprites)
+
+## Do not
+
+- Fight Biome with broad rule disables in source unless the case is intentional and local (`biome-ignore` with reason)
+- Change `biome.json` rules to silence issues that should be fixed in code
+---

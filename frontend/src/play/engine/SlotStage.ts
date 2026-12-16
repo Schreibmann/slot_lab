@@ -1,6 +1,6 @@
 import 'pixi.js/unsafe-eval'
-import { Application, Container, Sprite, Texture, type Ticker } from 'pixi.js'
-import { scatterCells, type Presentation, type SpinData, type WinTier } from '../presentation'
+import { Application, Container, Sprite, type Texture, type Ticker } from 'pixi.js'
+import { type Presentation, type SpinData, scatterCells, type WinTier } from '../presentation'
 import { FxLayer } from './FxLayer'
 import { computeLayout, reelX, type StageLayout } from './layout'
 import { ReelView } from './ReelView'
@@ -113,14 +113,23 @@ export class SlotStage {
     const layout = computeLayout(p.visibleRows, hostW, { fillWidth: this.compact })
     const stripIds = p.strips.flat()
     const atlas = await SymbolAtlas.build(p.symbols, stripIds, layout.cell * RASTER_SCALE)
-    const windows = [0, 1, 2].map((col) => ({ x: reelX(layout, col), y: layout.reelsTop, w: layout.cell, h: layout.reelsHeight }))
+    const windows = [0, 1, 2].map((col) => ({
+      x: reelX(layout, col),
+      y: layout.reelsTop,
+      w: layout.cell,
+      h: layout.reelsHeight,
+    }))
     const [cabinet, shade] = await Promise.all([
       svgTexture(
         cabinetSvg(layout.width, layout.height, windows, this.compact ? 10 : 12, this.compact),
         layout.width * RASTER_SCALE,
         layout.height * RASTER_SCALE,
       ),
-      svgTexture(reelShadeSvg(layout.cell, layout.reelsHeight), layout.cell * RASTER_SCALE, layout.reelsHeight * RASTER_SCALE),
+      svgTexture(
+        reelShadeSvg(layout.cell, layout.reelsHeight),
+        layout.cell * RASTER_SCALE,
+        layout.reelsHeight * RASTER_SCALE,
+      ),
     ])
     if (this.destroyed) {
       atlas.destroy()
@@ -140,7 +149,14 @@ export class SlotStage {
     this.cabinetLayer.addChild(cabSprite)
 
     this.reels = [0, 1, 2].map((col) => {
-      const reel = new ReelView(atlas, p.strips[col] ?? [], layout.rows, layout.cell, layout.cell, this.runner)
+      const reel = new ReelView(
+        atlas,
+        p.strips[col] ?? [],
+        layout.rows,
+        layout.cell,
+        layout.cell,
+        this.runner,
+      )
       reel.position.set(reelX(layout, col), layout.reelsTop)
       reel.motionBlur = !this.reduced && !this.turbo
       reel.setStop(stops ? stops[col] : 0)
@@ -162,7 +178,9 @@ export class SlotStage {
   }
 
   showStops(stops: [number, number, number]): void {
-    this.reels.forEach((r, i) => r.setStop(stops[i]))
+    this.reels.forEach((r, i) => {
+      r.setStop(stops[i])
+    })
   }
 
   clearWins(): void {
@@ -173,7 +191,9 @@ export class SlotStage {
   startSpin(): void {
     this.clearWins()
     this.hurried = false
-    this.reels.forEach((r, i) => r.startSpin(this.reduced ? 0 : i * 60))
+    this.reels.forEach((r, i) => {
+      r.startSpin(this.reduced ? 0 : i * 60)
+    })
   }
 
   /** Land on server stops with stagger; slam stop via hurry(). */
@@ -183,7 +203,11 @@ export class SlotStage {
     const duration = fast ? 320 : 400
     await Promise.all(
       this.reels.map((r, i) =>
-        r.stopAt(stops[i], { delayMs: i * stagger, durationMs: duration, hurry: () => this.hurried }),
+        r.stopAt(stops[i], {
+          delayMs: i * stagger,
+          durationMs: duration,
+          hurry: () => this.hurried,
+        }),
       ),
     )
   }
@@ -201,7 +225,11 @@ export class SlotStage {
     const p = this.presentation
     if (!p) return
     const scatters = scatterCells(spin.grid, p.symbols)
-    if (spin.scatterCount > 0 && (spin.scatterAward > 0 || spin.freeSpinsGrant > 0) && !this.hurried) {
+    if (
+      spin.scatterCount > 0 &&
+      (spin.scatterAward > 0 || spin.freeSpinsGrant > 0) &&
+      !this.hurried
+    ) {
       await this.fx.scatterPulse(scatters, this.turbo ? 700 : 800)
     }
     if (spin.wins.length === 0) return
@@ -210,12 +238,22 @@ export class SlotStage {
   }
 
   async banner(title: string, subtitle: string, holdMs: number): Promise<void> {
-    await this.fx.banner(title, subtitle, this.turbo ? Math.min(holdMs, 1000) : holdMs, () => this.hurried)
+    await this.fx.banner(
+      title,
+      subtitle,
+      this.turbo ? Math.min(holdMs, 1000) : holdMs,
+      () => this.hurried,
+    )
   }
 
   async bigWin(amount: number, tier: WinTier): Promise<void> {
     const duration = tier === 'epic' ? 4200 : tier === 'mega' ? 3200 : 2300
-    await this.fx.bigWin(amount, tier, this.turbo ? Math.round(duration * 0.65) : duration, () => this.hurried)
+    await this.fx.bigWin(
+      amount,
+      tier,
+      this.turbo ? Math.round(duration * 0.65) : duration,
+      () => this.hurried,
+    )
   }
 
   setFreeSpins(text: string | null): void {
@@ -240,8 +278,12 @@ export class SlotStage {
     this.wins.clear()
     this.fx.clear()
     this.fx.setFreeSpins(null)
-    this.cabinetLayer.removeChildren().forEach((c) => c.destroy())
-    this.reelLayer.removeChildren().forEach((c) => c.destroy({ children: true }))
+    this.cabinetLayer.removeChildren().forEach((c) => {
+      c.destroy()
+    })
+    this.reelLayer.removeChildren().forEach((c) => {
+      c.destroy({ children: true })
+    })
     this.reels = []
     this.atlas?.destroy()
     this.atlas = null

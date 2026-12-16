@@ -1,5 +1,5 @@
-import { Container, Graphics, Sprite, Text, Texture, type TextStyleOptions } from 'pixi.js'
-import { formatVC, type Cell, type WinTier } from '../presentation'
+import { Container, Graphics, Sprite, Text, type TextStyleOptions, Texture } from 'pixi.js'
+import { type Cell, formatVC, type WinTier } from '../presentation'
 import { cellCenter, type StageLayout } from './layout'
 import { ease, type TweenRunner } from './tween'
 
@@ -75,7 +75,9 @@ export class FxLayer extends Container {
 
   clear(): void {
     this.rings.clear()
-    this.overlay.removeChildren().forEach((c) => c.destroy({ children: true }))
+    this.overlay.removeChildren().forEach((c) => {
+      c.destroy({ children: true })
+    })
     this.dim.visible = false
     this.coinRate = 0
   }
@@ -107,8 +109,12 @@ export class FxLayer extends Container {
         for (const c of cells) {
           const p = cellCenter(layout, c.col, c.row)
           const r = layout.cell * (0.36 + 0.16 * phase)
-          this.rings.circle(p.x, p.y, r).stroke({ width: 6, color: 0x5fd7ff, alpha: 0.9 * (1 - phase) })
-          this.rings.circle(p.x, p.y, layout.cell * 0.4).stroke({ width: 3, color: 0xd9fbff, alpha: 0.7 })
+          this.rings
+            .circle(p.x, p.y, r)
+            .stroke({ width: 6, color: 0x5fd7ff, alpha: 0.9 * (1 - phase) })
+          this.rings
+            .circle(p.x, p.y, layout.cell * 0.4)
+            .stroke({ width: 3, color: 0xd9fbff, alpha: 0.7 })
         }
       },
       ease.linear,
@@ -117,17 +123,26 @@ export class FxLayer extends Container {
   }
 
   /** Centered plaque with title/subtitle; resolves after hold (or immediately when hurried). */
-  async banner(title: string, subtitle: string, holdMs: number, hurry: () => boolean): Promise<void> {
+  async banner(
+    title: string,
+    subtitle: string,
+    holdMs: number,
+    hurry: () => boolean,
+  ): Promise<void> {
     const layout = this.layout
     if (!layout) return
     const { root } = this.makePlaque(title, subtitle, 40)
     this.overlay.addChild(root)
     this.dim.visible = true
-    await this.runner.tween(this.reducedMotion ? 1 : 260, (k) => {
-      root.alpha = Math.min(1, k)
-      root.scale.set(0.6 + 0.4 * k)
-      this.dim.alpha = Math.min(1, k)
-    }, ease.outBack).done
+    await this.runner.tween(
+      this.reducedMotion ? 1 : 260,
+      (k) => {
+        root.alpha = Math.min(1, k)
+        root.scale.set(0.6 + 0.4 * k)
+        this.dim.alpha = Math.min(1, k)
+      },
+      ease.outBack,
+    ).done
     await this.holdOrHurry(holdMs, hurry)
     await this.runner.tween(this.reducedMotion ? 1 : 200, (k) => {
       root.alpha = 1 - k
@@ -138,10 +153,19 @@ export class FxLayer extends Container {
   }
 
   /** Big-win plaque with count-up amount and coin fountain. */
-  async bigWin(amount: number, tier: WinTier, durationMs: number, hurry: () => boolean): Promise<void> {
+  async bigWin(
+    amount: number,
+    tier: WinTier,
+    durationMs: number,
+    hurry: () => boolean,
+  ): Promise<void> {
     const layout = this.layout
     if (!layout || tier === 'none' || tier === 'win') return
-    const { root, sub: amountText } = this.makePlaque(TIER_TITLE[tier], formatVC(0), tier === 'epic' ? 46 : 40)
+    const { root, sub: amountText } = this.makePlaque(
+      TIER_TITLE[tier],
+      formatVC(0),
+      tier === 'epic' ? 46 : 40,
+    )
     this.overlay.addChild(root)
     this.dim.visible = true
     this.dim.alpha = 1
@@ -214,12 +238,21 @@ export class FxLayer extends Container {
     }
   }
 
-  private makePlaque(title: string, subtitle: string, titleSize: number): { root: Container; sub: Text } {
+  private makePlaque(
+    title: string,
+    subtitle: string,
+    titleSize: number,
+  ): { root: Container; sub: Text } {
     const layout = this.layout
     const root = new Container()
     const sub = new Text({
       text: subtitle,
-      style: { ...TITLE_STYLE, fontSize: Math.round(titleSize * 0.9), fill: 0xffffff, stroke: { color: 0x05070b, width: 6 } },
+      style: {
+        ...TITLE_STYLE,
+        fontSize: Math.round(titleSize * 0.9),
+        fill: 0xffffff,
+        stroke: { color: 0x05070b, width: 6 },
+      },
     })
     if (!layout) return { root, sub }
     root.position.set(layout.width / 2, layout.reelsTop + layout.reelsHeight / 2)

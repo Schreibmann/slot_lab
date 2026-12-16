@@ -1,6 +1,6 @@
 import { stripFromCounts, wireToBuilder } from '../mapDefinition'
 import type { BuilderModel } from '../types'
-import { isRecord, type BuilderGraphDocument } from './graph-schema'
+import { type BuilderGraphDocument, isRecord } from './graph-schema'
 
 export function definitionFromGraphPartial(doc: BuilderGraphDocument): Record<string, unknown> {
   const geometry = doc.nodes.find((n) => n.type === 'model.geometry')
@@ -13,7 +13,9 @@ export function definitionFromGraphPartial(doc: BuilderGraphDocument): Record<st
   const payout = doc.nodes.find((n) => n.type === 'model.payoutPolicy')
 
   const visibleRows =
-    geometry && typeof geometry.config.visibleRowCount === 'number' ? geometry.config.visibleRowCount : 5
+    geometry && typeof geometry.config.visibleRowCount === 'number'
+      ? geometry.config.visibleRowCount
+      : 5
   const strips = reels && Array.isArray(reels.config.strips) ? reels.config.strips : [[], [], []]
   const mode = evaluation?.config.mode === 'ALL_WAYS' ? 'ALL_WAYS' : 'PAYLINES'
   return {
@@ -23,7 +25,9 @@ export function definitionFromGraphPartial(doc: BuilderGraphDocument): Record<st
     mode,
     strips,
     lines: Array.isArray(evaluation?.config.lines) ? evaluation?.config.lines : [],
-    payout_scale: isRecord(payout?.config.payoutScale) ? payout?.config.payoutScale : { num: 1, den: 1 },
+    payout_scale: isRecord(payout?.config.payoutScale)
+      ? payout?.config.payoutScale
+      : { num: 1, den: 1 },
     capabilities: Array.isArray(payout?.config.capabilities) ? payout?.config.capabilities : [],
     symbols: Array.isArray(symbols?.config.symbols) ? symbols?.config.symbols : [],
     paytable: isRecord(paytable?.config.awards) ? paytable?.config.awards : {},
@@ -39,7 +43,9 @@ export function definitionFromGraphPartial(doc: BuilderGraphDocument): Record<st
           })
         : [],
       free_spin_standard_mult:
-        typeof freeSpins?.config.freeSpinStandardMult === 'number' ? freeSpins.config.freeSpinStandardMult : 2,
+        typeof freeSpins?.config.freeSpinStandardMult === 'number'
+          ? freeSpins.config.freeSpinStandardMult
+          : 2,
       allow_scatter_retrigger: Boolean(freeSpins?.config.allowScatterRetrigger),
     },
   }
@@ -49,10 +55,16 @@ export function builderModelFromGraph(doc: BuilderGraphDocument): BuilderModel {
   return wireToBuilder(definitionFromGraphPartial(doc))
 }
 
-export function applyBuilderModelToGraph(doc: BuilderGraphDocument, model: BuilderModel, previous?: BuilderModel): BuilderGraphDocument {
+export function applyBuilderModelToGraph(
+  doc: BuilderGraphDocument,
+  model: BuilderModel,
+  previous?: BuilderModel,
+): BuilderGraphDocument {
   const next = structuredClone(doc)
   const countsChanged =
-    !previous || JSON.stringify(previous.stripCounts) !== JSON.stringify(model.stripCounts) || JSON.stringify(previous.symbols) !== JSON.stringify(model.symbols)
+    !previous ||
+    JSON.stringify(previous.stripCounts) !== JSON.stringify(model.stripCounts) ||
+    JSON.stringify(previous.symbols) !== JSON.stringify(model.symbols)
   for (const node of next.nodes) {
     if (node.type === 'model.geometry') {
       node.config = {
@@ -76,8 +88,10 @@ export function applyBuilderModelToGraph(doc: BuilderGraphDocument, model: Build
       }
     }
     if (node.type === 'model.evaluation') node.config = { mode: model.mode, lines: model.lines }
-    if (node.type === 'model.paytable') node.config = { awards: model.paytable, stakeBasis: 'TOTAL_STAKE' }
-    if (node.type === 'feature.scatter') node.config = { tiers: model.scatterTiers, stakeBasis: 'TOTAL_STAKE' }
+    if (node.type === 'model.paytable')
+      node.config = { awards: model.paytable, stakeBasis: 'TOTAL_STAKE' }
+    if (node.type === 'feature.scatter')
+      node.config = { tiers: model.scatterTiers, stakeBasis: 'TOTAL_STAKE' }
     if (node.type === 'feature.freeSpins') {
       node.config = {
         freeSpinStandardMult: model.freeSpinStandardMult,
@@ -87,7 +101,11 @@ export function applyBuilderModelToGraph(doc: BuilderGraphDocument, model: Build
     }
     if (node.type === 'model.payoutPolicy') {
       const target = typeof node.config.targetRtp === 'number' ? node.config.targetRtp : 0.96
-      node.config = { payoutScale: model.payoutScale, targetRtp: target, capabilities: model.capabilities }
+      node.config = {
+        payoutScale: model.payoutScale,
+        targetRtp: target,
+        capabilities: model.capabilities,
+      }
     }
   }
   return next

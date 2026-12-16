@@ -32,7 +32,14 @@ export class ReelView extends Container {
   private readonly cellH: number
   private readonly runner: TweenRunner
 
-  constructor(atlas: SymbolAtlas, strip: string[], rows: number, cellW: number, cellH: number, runner: TweenRunner) {
+  constructor(
+    atlas: SymbolAtlas,
+    strip: string[],
+    rows: number,
+    cellW: number,
+    cellH: number,
+    runner: TweenRunner,
+  ) {
     super()
     this.atlas = atlas
     this.rows = rows
@@ -114,7 +121,7 @@ export class ReelView extends Container {
 
     // Nearest valid landing at least decelDist ahead on the real strip — never re-seat/teleport.
     let target = landingTarget(this.pos, stopIdx, n, decelDist)
-    let distance = this.pos - target
+    const distance = this.pos - target
 
     // Coast at constant speed until only the deceleration distance remains.
     const coastDist = Math.max(0, distance - decelDist)

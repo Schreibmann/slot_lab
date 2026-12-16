@@ -1,6 +1,6 @@
 import { MathcoreError } from './rat'
-import type { SymbolId } from './symbol'
 import type { ReelStrips } from './strips'
+import type { SymbolId } from './symbol'
 
 export type Geometry = {
   reelCount: number

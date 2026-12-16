@@ -16,7 +16,7 @@ export function useCountUp(target: number, durationMs: number, instant: boolean)
     const start = performance.now()
     const step = (now: number) => {
       const t = Math.min(1, (now - start) / durationMs)
-      const k = 1 - Math.pow(1 - t, 3)
+      const k = 1 - (1 - t) ** 3
       const v = from + (target - from) * k
       current.current = v
       setValue(v)

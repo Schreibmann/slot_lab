@@ -1,5 +1,5 @@
-import { errorDiag, sortDiagnostics, warningDiag, type BuilderDiagnostic } from './diagnostics'
-import { isBuilderNodeType, type BuilderGraphDocument, type BuilderNode } from './graph-schema'
+import { type BuilderDiagnostic, errorDiag, sortDiagnostics, warningDiag } from './diagnostics'
+import { type BuilderGraphDocument, type BuilderNode, isBuilderNodeType } from './graph-schema'
 import { getPort, NODE_REGISTRY } from './node-registry'
 import { portsCompatible } from './port-types'
 
@@ -29,23 +29,44 @@ export function checkConnection(
   const targetPort = getPort(target.type, targetHandle)
   if (!sourcePort) return { ok: false, reason: 'Исходящий порт не найден.' }
   if (!targetPort) return { ok: false, reason: 'Входящий порт не найден.' }
-  if (sourcePort.direction !== 'output') return { ok: false, reason: 'Источник должен быть выходным портом.' }
-  if (targetPort.direction !== 'input') return { ok: false, reason: 'Приёмник должен быть входным портом.' }
+  if (sourcePort.direction !== 'output')
+    return { ok: false, reason: 'Источник должен быть выходным портом.' }
+  if (targetPort.direction !== 'input')
+    return { ok: false, reason: 'Приёмник должен быть входным портом.' }
   if (!portsCompatible(sourcePort.dataType, targetPort.dataType)) {
-    return { ok: false, reason: `Несовместимые типы портов: ${sourcePort.dataType} → ${targetPort.dataType}.` }
+    return {
+      ok: false,
+      reason: `Несовместимые типы портов: ${sourcePort.dataType} → ${targetPort.dataType}.`,
+    }
   }
   const existing = doc.edges.filter((e) => e.id !== ignoreEdgeId)
-  if (existing.some((e) => e.source === sourceId && e.sourceHandle === sourceHandle && e.target === targetId && e.targetHandle === targetHandle)) {
+  if (
+    existing.some(
+      (e) =>
+        e.source === sourceId &&
+        e.sourceHandle === sourceHandle &&
+        e.target === targetId &&
+        e.targetHandle === targetHandle,
+    )
+  ) {
     return { ok: false, reason: 'Такое соединение уже существует.' }
   }
-  const targetCount = existing.filter((e) => e.target === targetId && e.targetHandle === targetHandle).length
+  const targetCount = existing.filter(
+    (e) => e.target === targetId && e.targetHandle === targetHandle,
+  ).length
   const max = targetPort.maxConnections ?? 1
   if (targetCount >= max) return { ok: false, reason: 'Входной порт уже занят.' }
-  if (wouldCycle(doc, sourceId, targetId, ignoreEdgeId)) return { ok: false, reason: 'Соединение создаёт цикл.' }
+  if (wouldCycle(doc, sourceId, targetId, ignoreEdgeId))
+    return { ok: false, reason: 'Соединение создаёт цикл.' }
   return { ok: true }
 }
 
-function wouldCycle(doc: BuilderGraphDocument, sourceId: string, targetId: string, ignoreEdgeId?: string): boolean {
+function wouldCycle(
+  doc: BuilderGraphDocument,
+  sourceId: string,
+  targetId: string,
+  ignoreEdgeId?: string,
+): boolean {
   const adj = new Map<string, string[]>()
   for (const node of doc.nodes) adj.set(node.id, [])
   for (const edge of doc.edges) {
@@ -65,7 +86,10 @@ function wouldCycle(doc: BuilderGraphDocument, sourceId: string, targetId: strin
   return false
 }
 
-export function validateGraphStructure(doc: BuilderGraphDocument, publishable: boolean): BuilderDiagnostic[] {
+export function validateGraphStructure(
+  doc: BuilderGraphDocument,
+  publishable: boolean,
+): BuilderDiagnostic[] {
   const diagnostics: BuilderDiagnostic[] = []
   const nodes = nodeById(doc)
   const typeCounts = new Map<string, number>()
@@ -73,7 +97,11 @@ export function validateGraphStructure(doc: BuilderGraphDocument, publishable: b
   for (const node of doc.nodes) {
     typeCounts.set(node.type, (typeCounts.get(node.type) ?? 0) + 1)
     if (!NODE_REGISTRY[node.type]) {
-      diagnostics.push(errorDiag('GRAPH_NODE_UNKNOWN_TYPE', `Неизвестный тип узла ${node.type}.`, { nodeId: node.id }))
+      diagnostics.push(
+        errorDiag('GRAPH_NODE_UNKNOWN_TYPE', `Неизвестный тип узла ${node.type}.`, {
+          nodeId: node.id,
+        }),
+      )
     }
   }
 
@@ -81,7 +109,12 @@ export function validateGraphStructure(doc: BuilderGraphDocument, publishable: b
     if (!isBuilderNodeType(type)) continue
     const entry = NODE_REGISTRY[type]
     if (entry.unique && count > 1) {
-      diagnostics.push(errorDiag('GRAPH_NODE_DUPLICATE_SEMANTIC', `Тип ${type} может встречаться только один раз.`))
+      diagnostics.push(
+        errorDiag(
+          'GRAPH_NODE_DUPLICATE_SEMANTIC',
+          `Тип ${type} может встречаться только один раз.`,
+        ),
+      )
     }
   }
 
@@ -93,7 +126,9 @@ export function validateGraphStructure(doc: BuilderGraphDocument, publishable: b
         : warningDiag('GRAPH_OUTPUT_MISSING', 'Узел выхода модели ещё не добавлен.'),
     )
   } else if (outputs.length > 1) {
-    diagnostics.push(errorDiag('GRAPH_OUTPUT_DUPLICATE', 'В графе должен быть ровно один узел выхода модели.'))
+    diagnostics.push(
+      errorDiag('GRAPH_OUTPUT_DUPLICATE', 'В графе должен быть ровно один узел выхода модели.'),
+    )
   }
 
   const connected = new Set<string>()
@@ -101,16 +136,31 @@ export function validateGraphStructure(doc: BuilderGraphDocument, publishable: b
     const source = nodes.get(edge.source)
     const target = nodes.get(edge.target)
     if (!source) {
-      diagnostics.push(errorDiag('GRAPH_EDGE_DANGLING', `Ребро ${edge.id}: исходный узел не найден.`, { edgeId: edge.id }))
+      diagnostics.push(
+        errorDiag('GRAPH_EDGE_DANGLING', `Ребро ${edge.id}: исходный узел не найден.`, {
+          edgeId: edge.id,
+        }),
+      )
       continue
     }
     if (!target) {
-      diagnostics.push(errorDiag('GRAPH_EDGE_DANGLING', `Ребро ${edge.id}: целевой узел не найден.`, { edgeId: edge.id }))
+      diagnostics.push(
+        errorDiag('GRAPH_EDGE_DANGLING', `Ребро ${edge.id}: целевой узел не найден.`, {
+          edgeId: edge.id,
+        }),
+      )
       continue
     }
     connected.add(source.id)
     connected.add(target.id)
-    const check = checkConnection(doc, edge.source, edge.sourceHandle, edge.target, edge.targetHandle, edge.id)
+    const check = checkConnection(
+      doc,
+      edge.source,
+      edge.sourceHandle,
+      edge.target,
+      edge.targetHandle,
+      edge.id,
+    )
     if (!check.ok) {
       diagnostics.push(
         errorDiag('GRAPH_PORT_INVALID', check.reason ?? 'Некорректное соединение.', {
@@ -125,26 +175,40 @@ export function validateGraphStructure(doc: BuilderGraphDocument, publishable: b
     const entry = NODE_REGISTRY[node.type]
     for (const port of entry.ports) {
       if (port.direction !== 'input' || !port.required) continue
-      const count = doc.edges.filter((e) => e.target === node.id && e.targetHandle === port.id).length
+      const count = doc.edges.filter(
+        (e) => e.target === node.id && e.targetHandle === port.id,
+      ).length
       if (count === 0) {
         diagnostics.push(
           publishable
-            ? errorDiag('GRAPH_REQUIRED_INPUT_MISSING', `Узел «${entry.label}»: не подключён обязательный вход ${port.id}.`, {
-                nodeId: node.id,
-                fieldPath: port.id,
-              })
-            : warningDiag('GRAPH_REQUIRED_INPUT_MISSING', `Узел «${entry.label}»: обязательный вход ${port.id} пока не подключён.`, {
-                nodeId: node.id,
-                fieldPath: port.id,
-              }),
+            ? errorDiag(
+                'GRAPH_REQUIRED_INPUT_MISSING',
+                `Узел «${entry.label}»: не подключён обязательный вход ${port.id}.`,
+                {
+                  nodeId: node.id,
+                  fieldPath: port.id,
+                },
+              )
+            : warningDiag(
+                'GRAPH_REQUIRED_INPUT_MISSING',
+                `Узел «${entry.label}»: обязательный вход ${port.id} пока не подключён.`,
+                {
+                  nodeId: node.id,
+                  fieldPath: port.id,
+                },
+              ),
         )
       }
     }
     if (!connected.has(node.id) && node.type !== 'model.output') {
       diagnostics.push(
         publishable
-          ? errorDiag('GRAPH_NODE_ORPHAN', `Узел «${entry.label}» не связан с графом.`, { nodeId: node.id })
-          : warningDiag('GRAPH_NODE_ORPHAN', `Узел «${entry.label}» пока не связан.`, { nodeId: node.id }),
+          ? errorDiag('GRAPH_NODE_ORPHAN', `Узел «${entry.label}» не связан с графом.`, {
+              nodeId: node.id,
+            })
+          : warningDiag('GRAPH_NODE_ORPHAN', `Узел «${entry.label}» пока не связан.`, {
+              nodeId: node.id,
+            }),
       )
     }
   }
@@ -194,7 +258,10 @@ export function topologicalNodeIds(doc: BuilderGraphDocument): string[] {
     adj.get(edge.source)?.push(edge.target)
     indeg.set(edge.target, (indeg.get(edge.target) ?? 0) + 1)
   }
-  const ready = [...indeg.entries()].filter(([, n]) => n === 0).map(([id]) => id).sort()
+  const ready = [...indeg.entries()]
+    .filter(([, n]) => n === 0)
+    .map(([id]) => id)
+    .sort()
   const order: string[] = []
   while (ready.length > 0) {
     const id = ready.shift()

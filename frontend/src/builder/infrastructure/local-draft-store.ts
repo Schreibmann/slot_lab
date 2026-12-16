@@ -1,5 +1,4 @@
-import { parseGraphDocument, type BuilderGraphDocument } from '../graph/graph-schema'
-import { isRecord } from '../graph/graph-schema'
+import { type BuilderGraphDocument, isRecord, parseGraphDocument } from '../graph/graph-schema'
 
 const STORE_KEY = 'slotlab.builder.v1'
 const LAST_DRAFT_KEY = 'slotlab.builder.lastDraftId'
@@ -82,25 +81,41 @@ function writeStore(store: StoreShape): void {
 }
 
 function isDraft(value: unknown): value is LocalDraftRecord {
-  if (!isRecord(value) || typeof value.draftId !== 'string' || typeof value.modelId !== 'string') return false
+  if (!isRecord(value) || typeof value.draftId !== 'string' || typeof value.modelId !== 'string')
+    return false
   const graph = parseGraphDocument(value.graph)
   return graph.ok && typeof value.revision === 'number' && typeof value.name === 'string'
 }
 
 function isSnapshot(value: unknown): value is LocalSnapshotRecord {
-  return isRecord(value) && typeof value.id === 'string' && typeof value.draftId === 'string' && isRecord(value.definition)
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.draftId === 'string' &&
+    isRecord(value.definition)
+  )
 }
 
 function isValidation(value: unknown): value is LocalValidationRecord {
-  return isRecord(value) && typeof value.id === 'string' && (value.status === 'PASSED' || value.status === 'FAILED')
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    (value.status === 'PASSED' || value.status === 'FAILED')
+  )
 }
 
 function isVersion(value: unknown): value is LocalVersionRecord {
-  return isRecord(value) && typeof value.id === 'string' && isRecord(value.definition) && value.kind === 'local-demo'
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    isRecord(value.definition) &&
+    value.kind === 'local-demo'
+  )
 }
 
 function newId(prefix: string): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return `${prefix}-${crypto.randomUUID()}`
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+    return `${prefix}-${crypto.randomUUID()}`
   return `${prefix}-${Date.now().toString(36)}`
 }
 
@@ -111,10 +126,16 @@ export const localDraftStore = {
   getDraft(draftId: string): LocalDraftRecord | null {
     return readStore().drafts.find((d) => d.draftId === draftId) ?? null
   },
-  saveDraft(input: Omit<LocalDraftRecord, 'updatedAt' | 'provenance'> & { expectedRevision?: number }): LocalDraftRecord {
+  saveDraft(
+    input: Omit<LocalDraftRecord, 'updatedAt' | 'provenance'> & { expectedRevision?: number },
+  ): LocalDraftRecord {
     const store = readStore()
     const existing = store.drafts.find((d) => d.draftId === input.draftId)
-    if (existing && input.expectedRevision !== undefined && existing.revision !== input.expectedRevision) {
+    if (
+      existing &&
+      input.expectedRevision !== undefined &&
+      existing.revision !== input.expectedRevision
+    ) {
       throw new Error('Конфликт ревизии локального черновика.')
     }
     const record: LocalDraftRecord = {
@@ -128,11 +149,18 @@ export const localDraftStore = {
       provenance: 'local',
       updatedAt: new Date().toISOString(),
     }
-    store.drafts = existing ? store.drafts.map((d) => (d.draftId === record.draftId ? record : d)) : [...store.drafts, record]
+    store.drafts = existing
+      ? store.drafts.map((d) => (d.draftId === record.draftId ? record : d))
+      : [...store.drafts, record]
     writeStore(store)
     return record
   },
-  createDraft(name: string, graph: BuilderGraphDocument, definition: Record<string, unknown> | null, hash: string | null): LocalDraftRecord {
+  createDraft(
+    name: string,
+    graph: BuilderGraphDocument,
+    definition: Record<string, unknown> | null,
+    hash: string | null,
+  ): LocalDraftRecord {
     return this.saveDraft({
       draftId: newId('local-draft'),
       modelId: newId('local-model'),
@@ -143,7 +171,11 @@ export const localDraftStore = {
       semanticHash: hash,
     })
   },
-  saveSnapshot(draft: LocalDraftRecord, definition: Record<string, unknown>, hash: string): LocalSnapshotRecord {
+  saveSnapshot(
+    draft: LocalDraftRecord,
+    definition: Record<string, unknown>,
+    hash: string,
+  ): LocalSnapshotRecord {
     const store = readStore()
     const snap: LocalSnapshotRecord = {
       id: newId('local-snap'),
@@ -157,7 +189,11 @@ export const localDraftStore = {
     writeStore(store)
     return snap
   },
-  saveValidation(snapshot: LocalSnapshotRecord, status: 'PASSED' | 'FAILED', messages: string[]): LocalValidationRecord {
+  saveValidation(
+    snapshot: LocalSnapshotRecord,
+    status: 'PASSED' | 'FAILED',
+    messages: string[],
+  ): LocalValidationRecord {
     const store = readStore()
     const report: LocalValidationRecord = {
       id: newId('local-val'),
@@ -181,7 +217,8 @@ export const localDraftStore = {
     const store = readStore()
     const version: LocalVersionRecord = {
       id: newId('local-ver'),
-      modelId: store.drafts.find((d) => d.draftId === snapshot.draftId)?.modelId ?? newId('local-model'),
+      modelId:
+        store.drafts.find((d) => d.draftId === snapshot.draftId)?.modelId ?? newId('local-model'),
       snapshotId: snapshot.id,
       contentHash: snapshot.contentHash,
       label,

@@ -1,7 +1,7 @@
 import { geo3x5 } from '../../mathcore/geometry'
+import type { ModelProfile } from '../../mathcore/profiles'
 import { Rat } from '../../mathcore/rat'
 import { defaultRuleBook, type RuleBook } from '../../mathcore/rules'
-import type { ModelProfile } from '../../mathcore/profiles'
 import type { EvalMode } from '../../mathcore/spin'
 import type { ReelStrips } from '../../mathcore/strips'
 import type { SymbolId } from '../../mathcore/symbol'
@@ -52,7 +52,13 @@ function parseLines(value: unknown): [number, number, number][] {
 }
 
 function parseScale(value: unknown): Rat | null {
-  if (!isRecord(value) || typeof value.num !== 'number' || typeof value.den !== 'number' || value.den === 0) return null
+  if (
+    !isRecord(value) ||
+    typeof value.num !== 'number' ||
+    typeof value.den !== 'number' ||
+    value.den === 0
+  )
+    return null
   return Rat.must(BigInt(Math.trunc(value.num)), BigInt(Math.trunc(value.den)))
 }
 
@@ -69,7 +75,11 @@ function ruleBookFromDefinition(def: Record<string, unknown>): RuleBook {
     const tiers = def.features.scatter_tiers
       .map((tier) => {
         if (!isRecord(tier)) return null
-        if (typeof tier.min_count !== 'number' || typeof tier.award_mult !== 'number' || typeof tier.free_spins !== 'number') {
+        if (
+          typeof tier.min_count !== 'number' ||
+          typeof tier.award_mult !== 'number' ||
+          typeof tier.free_spins !== 'number'
+        ) {
           return null
         }
         return { minCount: tier.min_count, awardMult: tier.award_mult, freeSpins: tier.free_spins }
@@ -84,7 +94,11 @@ function ruleBookFromDefinition(def: Record<string, unknown>): RuleBook {
   return book
 }
 
-export function profileFromDefinition(versionId: string, label: string, definition: unknown): ModelProfile | null {
+export function profileFromDefinition(
+  versionId: string,
+  label: string,
+  definition: unknown,
+): ModelProfile | null {
   if (!isRecord(definition)) return null
   const geometry = isRecord(definition.geometry) ? definition.geometry : {}
   if (geometry.reel_count !== 3 || geometry.visible_rows !== 5) return null

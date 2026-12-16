@@ -1,4 +1,4 @@
-import { errorDiag, sortDiagnostics, type BuilderDiagnostic } from './diagnostics'
+import { type BuilderDiagnostic, errorDiag, sortDiagnostics } from './diagnostics'
 
 export const GRAPH_SCHEMA_VERSION = 1
 export const BUILDER_VERSION = '1.0.0'
@@ -131,7 +131,11 @@ function parsePosition(value: unknown): { x: number; y: number } | null {
   return { x: value.x, y: value.y }
 }
 
-function parseNode(value: unknown, index: number, diagnostics: BuilderDiagnostic[]): BuilderNode | null {
+function parseNode(
+  value: unknown,
+  index: number,
+  diagnostics: BuilderDiagnostic[],
+): BuilderNode | null {
   if (!isRecord(value)) {
     diagnostics.push(errorDiag('GRAPH_SCHEMA_NODE_SHAPE', `Узел ${index} имеет неверную форму.`))
     return null
@@ -142,20 +146,26 @@ function parseNode(value: unknown, index: number, diagnostics: BuilderDiagnostic
   }
   if (!isBuilderNodeType(value.type)) {
     diagnostics.push(
-      errorDiag('GRAPH_NODE_UNKNOWN_TYPE', `Узел ${value.id}: неизвестный тип.`, { nodeId: value.id }),
+      errorDiag('GRAPH_NODE_UNKNOWN_TYPE', `Узел ${value.id}: неизвестный тип.`, {
+        nodeId: value.id,
+      }),
     )
     return null
   }
   const position = parsePosition(value.position)
   if (!position) {
     diagnostics.push(
-      errorDiag('GRAPH_SCHEMA_NODE_POSITION', `Узел ${value.id}: нет корректной позиции.`, { nodeId: value.id }),
+      errorDiag('GRAPH_SCHEMA_NODE_POSITION', `Узел ${value.id}: нет корректной позиции.`, {
+        nodeId: value.id,
+      }),
     )
     return null
   }
   if (!isRecord(value.config)) {
     diagnostics.push(
-      errorDiag('GRAPH_NODE_CONFIG_SHAPE', `Узел ${value.id}: config должен быть объектом.`, { nodeId: value.id }),
+      errorDiag('GRAPH_NODE_CONFIG_SHAPE', `Узел ${value.id}: config должен быть объектом.`, {
+        nodeId: value.id,
+      }),
     )
     return null
   }
@@ -174,15 +184,27 @@ function parseNode(value: unknown, index: number, diagnostics: BuilderDiagnostic
   return node
 }
 
-function parseEdge(value: unknown, index: number, diagnostics: BuilderDiagnostic[]): BuilderEdge | null {
+function parseEdge(
+  value: unknown,
+  index: number,
+  diagnostics: BuilderDiagnostic[],
+): BuilderEdge | null {
   if (!isRecord(value)) {
     diagnostics.push(errorDiag('GRAPH_SCHEMA_EDGE_SHAPE', `Ребро ${index} имеет неверную форму.`))
     return null
   }
-  const fields: Array<keyof BuilderEdge> = ['id', 'source', 'sourceHandle', 'target', 'targetHandle']
+  const fields: Array<keyof BuilderEdge> = [
+    'id',
+    'source',
+    'sourceHandle',
+    'target',
+    'targetHandle',
+  ]
   for (const key of fields) {
     if (typeof value[key] !== 'string' || !ID_RE.test(value[key])) {
-      diagnostics.push(errorDiag('GRAPH_SCHEMA_EDGE_FIELD', `Ребро ${index}: недопустимое поле ${key}.`))
+      diagnostics.push(
+        errorDiag('GRAPH_SCHEMA_EDGE_FIELD', `Ребро ${index}: недопустимое поле ${key}.`),
+      )
       return null
     }
   }
@@ -207,10 +229,16 @@ function parseEdge(value: unknown, index: number, diagnostics: BuilderDiagnostic
 export function parseGraphDocument(input: unknown, rawBytes?: number): GraphParseResult {
   const diagnostics: BuilderDiagnostic[] = []
   if (rawBytes !== undefined && rawBytes > MAX_GRAPH_BYTES) {
-    return { ok: false, diagnostics: [errorDiag('GRAPH_SCHEMA_SIZE', 'Документ графа превышает лимит размера.')] }
+    return {
+      ok: false,
+      diagnostics: [errorDiag('GRAPH_SCHEMA_SIZE', 'Документ графа превышает лимит размера.')],
+    }
   }
   if (!isRecord(input)) {
-    return { ok: false, diagnostics: [errorDiag('GRAPH_SCHEMA_SHAPE', 'Документ графа должен быть объектом.')] }
+    return {
+      ok: false,
+      diagnostics: [errorDiag('GRAPH_SCHEMA_SHAPE', 'Документ графа должен быть объектом.')],
+    }
   }
   if (jsonDepth(input, 1) > MAX_GRAPH_DEPTH) {
     diagnostics.push(errorDiag('GRAPH_SCHEMA_DEPTH', 'Документ графа слишком глубоко вложен.'))
@@ -222,7 +250,11 @@ export function parseGraphDocument(input: unknown, rawBytes?: number): GraphPars
   if (!builderVersion || builderVersion.length > MAX_STRING_LENGTH) {
     diagnostics.push(errorDiag('GRAPH_SCHEMA_BUILDER_VERSION', 'Некорректный builderVersion.'))
   }
-  if (!isRecord(input.metadata) || typeof input.metadata.name !== 'string' || input.metadata.name.length > MAX_STRING_LENGTH) {
+  if (
+    !isRecord(input.metadata) ||
+    typeof input.metadata.name !== 'string' ||
+    input.metadata.name.length > MAX_STRING_LENGTH
+  ) {
     diagnostics.push(errorDiag('GRAPH_SCHEMA_METADATA', 'Некорректные метаданные модели.'))
   }
   if (!Array.isArray(input.nodes)) {
@@ -238,10 +270,14 @@ export function parseGraphDocument(input: unknown, rawBytes?: number): GraphPars
   const nodesRaw = Array.isArray(input.nodes) ? input.nodes : []
   const edgesRaw = Array.isArray(input.edges) ? input.edges : []
   if (nodesRaw.length > MAX_NODES) {
-    diagnostics.push(errorDiag('GRAPH_SCHEMA_NODE_LIMIT', `Слишком много узлов: ${nodesRaw.length}.`))
+    diagnostics.push(
+      errorDiag('GRAPH_SCHEMA_NODE_LIMIT', `Слишком много узлов: ${nodesRaw.length}.`),
+    )
   }
   if (edgesRaw.length > MAX_EDGES) {
-    diagnostics.push(errorDiag('GRAPH_SCHEMA_EDGE_LIMIT', `Слишком много рёбер: ${edgesRaw.length}.`))
+    diagnostics.push(
+      errorDiag('GRAPH_SCHEMA_EDGE_LIMIT', `Слишком много рёбер: ${edgesRaw.length}.`),
+    )
   }
 
   const nodes: BuilderNode[] = []
@@ -250,7 +286,11 @@ export function parseGraphDocument(input: unknown, rawBytes?: number): GraphPars
     const node = parseNode(item, index, diagnostics)
     if (!node) return
     if (nodeIds.has(node.id)) {
-      diagnostics.push(errorDiag('GRAPH_NODE_DUPLICATE_ID', `Повторяющийся id узла ${node.id}.`, { nodeId: node.id }))
+      diagnostics.push(
+        errorDiag('GRAPH_NODE_DUPLICATE_ID', `Повторяющийся id узла ${node.id}.`, {
+          nodeId: node.id,
+        }),
+      )
       return
     }
     nodeIds.add(node.id)
@@ -263,7 +303,11 @@ export function parseGraphDocument(input: unknown, rawBytes?: number): GraphPars
     const edge = parseEdge(item, index, diagnostics)
     if (!edge) return
     if (edgeIds.has(edge.id)) {
-      diagnostics.push(errorDiag('GRAPH_EDGE_DUPLICATE_ID', `Повторяющийся id ребра ${edge.id}.`, { edgeId: edge.id }))
+      diagnostics.push(
+        errorDiag('GRAPH_EDGE_DUPLICATE_ID', `Повторяющийся id ребра ${edge.id}.`, {
+          edgeId: edge.id,
+        }),
+      )
       return
     }
     edgeIds.add(edge.id)
@@ -279,7 +323,9 @@ export function parseGraphDocument(input: unknown, rawBytes?: number): GraphPars
       name,
       description: optionalString(metadata.description, 1024),
       tags: Array.isArray(metadata.tags)
-        ? metadata.tags.filter((t): t is string => typeof t === 'string' && t.length <= MAX_STRING_LENGTH)
+        ? metadata.tags.filter(
+            (t): t is string => typeof t === 'string' && t.length <= MAX_STRING_LENGTH,
+          )
         : undefined,
     },
     nodes,
@@ -291,18 +337,29 @@ export function parseGraphDocument(input: unknown, rawBytes?: number): GraphPars
       modelId: optionalString(input.modelRef.modelId),
       draftId: optionalString(input.modelRef.draftId),
       draftRevision:
-        typeof input.modelRef.draftRevision === 'number' && Number.isInteger(input.modelRef.draftRevision)
+        typeof input.modelRef.draftRevision === 'number' &&
+        Number.isInteger(input.modelRef.draftRevision)
           ? input.modelRef.draftRevision
           : undefined,
     }
   }
-  if (isRecord(input.viewport) && finiteNumber(input.viewport.x) && finiteNumber(input.viewport.y) && finiteNumber(input.viewport.zoom)) {
+  if (
+    isRecord(input.viewport) &&
+    finiteNumber(input.viewport.x) &&
+    finiteNumber(input.viewport.y) &&
+    finiteNumber(input.viewport.zoom)
+  ) {
     document.viewport = { x: input.viewport.x, y: input.viewport.y, zoom: input.viewport.zoom }
   }
   if (isRecord(input.layout)) {
     document.layout = {
-      inspectorWidth: finiteNumber(input.layout.inspectorWidth) ? input.layout.inspectorWidth : undefined,
-      paletteCollapsed: typeof input.layout.paletteCollapsed === 'boolean' ? input.layout.paletteCollapsed : undefined,
+      inspectorWidth: finiteNumber(input.layout.inspectorWidth)
+        ? input.layout.inspectorWidth
+        : undefined,
+      paletteCollapsed:
+        typeof input.layout.paletteCollapsed === 'boolean'
+          ? input.layout.paletteCollapsed
+          : undefined,
     }
   }
 

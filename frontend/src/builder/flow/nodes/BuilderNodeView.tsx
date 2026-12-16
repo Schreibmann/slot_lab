@@ -1,4 +1,4 @@
-import { Handle, Position, type NodeProps, type Node } from '@xyflow/react'
+import { Handle, type Node, type NodeProps, Position } from '@xyflow/react'
 import type { BuilderNodeData } from '../../graph/graph-document-mapper'
 import { NODE_REGISTRY } from '../../graph/node-registry'
 
@@ -26,7 +26,9 @@ export function BuilderNodeView({ data, selected }: NodeProps<BuilderFlowNode>) 
   return (
     <div className={`flow-node${selected ? ' is-selected' : ''}`} data-status={data.status}>
       <div className="flow-node__meta">
-        <span className="flow-node__category">{CATEGORY_LABEL[entry.category] ?? entry.category}</span>
+        <span className="flow-node__category">
+          {CATEGORY_LABEL[entry.category] ?? entry.category}
+        </span>
         <span className="flow-node__status">{STATUS_LABEL[data.status]}</span>
       </div>
       <strong className="flow-node__title">{data.label}</strong>

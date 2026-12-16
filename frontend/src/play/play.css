@@ -76,7 +76,8 @@
   border-radius: 8px;
   border: 1px solid var(--line);
   background-color: var(--cell);
-  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
     linear-gradient(135deg, var(--muted) 50%, transparent 50%);
   background-position:
     calc(100% - 1.05rem) 55%,
@@ -131,8 +132,7 @@
   border-radius: 20px;
   background:
     radial-gradient(ellipse at 50% 20%, rgba(61, 156, 240, 0.16), transparent 60%),
-    radial-gradient(ellipse at 50% 110%, rgba(242, 196, 90, 0.12), transparent 55%),
-    #0b0e14;
+    radial-gradient(ellipse at 50% 110%, rgba(242, 196, 90, 0.12), transparent 55%), #0b0e14;
   border: 1px solid var(--line);
   box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.6);
   overflow: hidden;
@@ -147,16 +147,16 @@
   overflow: hidden;
 }
 
-.play-stage-wrap--compact .play-stage {
-  height: auto;
-  min-height: 0;
-}
-
 .play-stage {
   width: 100%;
   height: min(62vh, 640px);
   min-height: 320px;
   cursor: pointer;
+}
+
+.play-stage-wrap--compact .play-stage {
+  height: auto;
+  min-height: 0;
 }
 
 .play-stage canvas {
@@ -175,11 +175,27 @@
   pointer-events: none;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .play-hud {
   position: relative;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
 }
 
 .play-hud__cell {
@@ -265,14 +281,14 @@
   display: block;
 }
 
-.play-hud__stake-btn:hover:not(:disabled) {
-  border-color: var(--gold);
-  background: #1a2030;
-}
-
 .play-hud__stake-btn:disabled {
   opacity: 0.35;
   cursor: not-allowed;
+}
+
+.play-hud__stake-btn:hover:not(:disabled) {
+  border-color: var(--gold);
+  background: #1a2030;
 }
 
 .play-hud__cell--win .play-hud__value {
@@ -310,8 +326,7 @@
   border-radius: 14px;
   border: 0;
   padding: 0 1.4rem 4px;
-  background:
-    linear-gradient(180deg, #ffe27a 0%, #f2c45a 38%, #e0a01a 72%, #b9790f 100%);
+  background: linear-gradient(180deg, #ffe27a 0%, #f2c45a 38%, #e0a01a 72%, #b9790f 100%);
   color: #1a1204;
   font-weight: 900;
   font-size: 1.05rem;
@@ -328,7 +343,24 @@
     0 12px 22px rgba(0, 0, 0, 0.45),
     inset 0 2px 0 rgba(255, 255, 255, 0.55),
     inset 0 -2px 0 rgba(120, 70, 0, 0.35);
-  transition: transform 0.07s ease, box-shadow 0.07s ease, filter 0.15s ease;
+  transition:
+    transform 0.07s ease,
+    box-shadow 0.07s ease,
+    filter 0.15s ease;
+}
+
+.play-spin:disabled {
+  filter: grayscale(0.55) brightness(0.72);
+  cursor: not-allowed;
+  box-shadow:
+    0 4px 0 #4a3a1a,
+    0 6px 12px rgba(0, 0, 0, 0.3),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.play-spin:focus-visible {
+  outline: 2px solid #ffe08a;
+  outline-offset: 3px;
 }
 
 .play-spin:hover:not(:disabled) {
@@ -344,23 +376,8 @@
     inset 0 -1px 0 rgba(120, 70, 0, 0.4);
 }
 
-.play-spin:focus-visible {
-  outline: 2px solid #ffe08a;
-  outline-offset: 3px;
-}
-
-.play-spin:disabled {
-  filter: grayscale(0.55) brightness(0.72);
-  cursor: not-allowed;
-  box-shadow:
-    0 4px 0 #4a3a1a,
-    0 6px 12px rgba(0, 0, 0, 0.3),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
-}
-
 .play-spin--busy {
-  background:
-    linear-gradient(180deg, #ff9a7a 0%, #ef5a3a 40%, #c0392b 75%, #8b1e14 100%);
+  background: linear-gradient(180deg, #ff9a7a 0%, #ef5a3a 40%, #c0392b 75%, #8b1e14 100%);
   color: #fff8f5;
   text-shadow: 0 1px 0 rgba(80, 10, 0, 0.45);
   box-shadow:
@@ -421,7 +438,10 @@
   background: #0e131c;
   border: 1px solid #2a3140;
   box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.55);
-  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
 }
 
 .play-switch__knob {
@@ -433,7 +453,9 @@
   border-radius: 50%;
   background: linear-gradient(180deg, #d7dee8, #8b95a8);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
-  transition: transform 0.18s ease, background 0.18s ease;
+  transition:
+    transform 0.18s ease,
+    background 0.18s ease;
 }
 
 .play-switch--on {
@@ -496,7 +518,7 @@
 }
 
 .play-round-plaque__text:empty::before {
-  content: '—';
+  content: "—";
   color: var(--muted);
 }
 

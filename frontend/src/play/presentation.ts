@@ -222,7 +222,8 @@ export function parseSession(data: unknown): SessionInfo {
 }
 
 export function parseLedger(data: unknown): LedgerItem[] {
-  const items = isRecord(data) && Array.isArray(data.items) ? data.items : Array.isArray(data) ? data : []
+  const items =
+    isRecord(data) && Array.isArray(data.items) ? data.items : Array.isArray(data) ? data : []
   const out: LedgerItem[] = []
   for (const e of items) {
     if (!isRecord(e)) continue
@@ -291,7 +292,12 @@ export function windowAt(strip: string[], stop: number, rows: number): string[] 
  * Target reel position for landing. Reels scroll downward, so the top index decreases.
  * Returns a position <= current - minTravel that is congruent to stop modulo strip length.
  */
-export function landingTarget(current: number, stop: number, stripLength: number, minTravel: number): number {
+export function landingTarget(
+  current: number,
+  stop: number,
+  stripLength: number,
+  minTravel: number,
+): number {
   const base = current - minTravel
   const k = Math.floor((base - stop) / stripLength)
   return stop + k * stripLength

@@ -1,5 +1,5 @@
-import { MathcoreError, Rat } from './rat'
 import { bestStandardAward } from './match'
+import { MathcoreError, Rat } from './rat'
 import type { RuleBook } from './rules'
 import type { SymbolId } from './symbol'
 
@@ -70,7 +70,11 @@ export function evaluatePaylines(
     for (const row of line) {
       if (row < 0 || row >= rows) throw new MathcoreError('mathcore: invalid geometry')
     }
-    const cells: [SymbolId, SymbolId, SymbolId] = [grid[0][line[0]], grid[1][line[1]], grid[2][line[2]]]
+    const cells: [SymbolId, SymbolId, SymbolId] = [
+      grid[0][line[0]],
+      grid[1][line[1]],
+      grid[2][line[2]],
+    ]
     const best = bestStandardAward(cells, rules)
     if (!best) continue
     const award = best.mult.mul(betPerLine).mul(payoutScale)

@@ -34,7 +34,8 @@ export function ModelBuilderToolbar(props: Props) {
       <div className="flow-toolbar__meta">
         <strong>{props.modelName || 'Без названия'}</strong>
         <span className="hint">
-          {props.provenance === 'local' ? 'Локальный черновик' : 'Серверный черновик'} · {saveLabel(props.saveState, props.dirty)}
+          {props.provenance === 'local' ? 'Локальный черновик' : 'Серверный черновик'} ·{' '}
+          {saveLabel(props.saveState, props.dirty)}
         </span>
       </div>
       <div className="flow-toolbar__group">
@@ -52,13 +53,23 @@ export function ModelBuilderToolbar(props: Props) {
         </button>
       </div>
       <div className="flow-toolbar__group flow-toolbar__group--end">
-        <button type="button" className="secondary" disabled={props.busy || !props.canCompile} onClick={props.onCompile}>
+        <button
+          type="button"
+          className="secondary"
+          disabled={props.busy || !props.canCompile}
+          onClick={props.onCompile}
+        >
           Собрать модель
         </button>
         <button type="button" className="secondary" disabled={props.busy} onClick={props.onAnalyze}>
           Шансы
         </button>
-        <button type="button" className="secondary" disabled={props.busy} onClick={props.onMonteCarlo}>
+        <button
+          type="button"
+          className="secondary"
+          disabled={props.busy}
+          onClick={props.onMonteCarlo}
+        >
           Monte Carlo
         </button>
         <button type="button" className="secondary" disabled={props.busy} onClick={props.onPublish}>

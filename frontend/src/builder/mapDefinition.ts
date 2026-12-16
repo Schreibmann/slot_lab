@@ -1,9 +1,9 @@
 import {
+  type BuilderModel,
+  type BuilderSymbol,
   DEFAULT_PAYTABLE,
   DEFAULT_SCATTER_TIERS,
   DEFAULT_SYMBOLS,
-  type BuilderModel,
-  type BuilderSymbol,
   type ScatterTier,
   type SymbolRole,
   type WireRat,
@@ -35,7 +35,10 @@ export function countsFromStrip(strip: string[], symbols: BuilderSymbol[]): Reco
   return counts
 }
 
-export function stripFromCounts(counts: Record<string, number>, symbols: BuilderSymbol[]): string[] {
+export function stripFromCounts(
+  counts: Record<string, number>,
+  symbols: BuilderSymbol[],
+): string[] {
   const out: string[] = []
   for (const s of symbols) {
     const n = counts[s.id] ?? 0
@@ -99,7 +102,8 @@ export function wireToBuilder(definition: unknown): BuilderModel {
   const def = isRecord(definition) ? definition : {}
   const geometryRaw = isRecord(def.geometry) ? def.geometry : {}
   const visibleRows =
-    typeof geometryRaw.visible_rows === 'number' && (geometryRaw.visible_rows === 3 || geometryRaw.visible_rows === 5)
+    typeof geometryRaw.visible_rows === 'number' &&
+    (geometryRaw.visible_rows === 3 || geometryRaw.visible_rows === 5)
       ? geometryRaw.visible_rows
       : 3
   const mode = def.mode === 'ALL_WAYS' ? 'ALL_WAYS' : 'PAYLINES'
@@ -168,7 +172,11 @@ export function wireToBuilder(definition: unknown): BuilderModel {
       const tiers: ScatterTier[] = []
       for (const t of def.features.scatter_tiers) {
         if (!isRecord(t)) continue
-        if (typeof t.min_count !== 'number' || typeof t.award_mult !== 'number' || typeof t.free_spins !== 'number') {
+        if (
+          typeof t.min_count !== 'number' ||
+          typeof t.award_mult !== 'number' ||
+          typeof t.free_spins !== 'number'
+        ) {
           continue
         }
         tiers.push({ minCount: t.min_count, awardMult: t.award_mult, freeSpins: t.free_spins })

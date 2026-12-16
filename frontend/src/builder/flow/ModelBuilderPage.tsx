@@ -1,18 +1,31 @@
+import { type Connection, type Edge, type Node, useEdgesState, useNodesState } from '@xyflow/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useEdgesState, useNodesState, type Connection, type Edge, type Node } from '@xyflow/react'
-import { setToken, type Snapshot, type Template, type ValidationReport } from '../../api'
-import { useOfflineMode } from '../../play/offline/OfflineContext'
+import { type Snapshot, setToken, type Template, type ValidationReport } from '../../api'
+import { useOfflineMode } from '../../play/offline/useOfflineMode'
 import { createModelBuilderService } from '../application/create-model-builder-service'
 import type { SaveState, WorkspaceDraft } from '../application/model-builder-service'
-import { applyBuilderModelToGraph, builderModelFromGraph, definitionFromGraphPartial } from '../graph/builder-model-from-graph'
+import { formatPercent, parseMetricNumber } from '../formatMetrics'
+import {
+  applyBuilderModelToGraph,
+  builderModelFromGraph,
+  definitionFromGraphPartial,
+} from '../graph/builder-model-from-graph'
+import type { BuilderDiagnostic } from '../graph/diagnostics'
+import {
+  applyFlowPositions,
+  type BuilderNodeData,
+  documentToFlow,
+  nodeUiStatus,
+} from '../graph/graph-document-mapper'
+import {
+  type BuilderGraphDocument,
+  type BuilderNodeType,
+  cloneGraphDocument,
+} from '../graph/graph-schema'
+import { checkConnection } from '../graph/graph-validator'
+import { NODE_REGISTRY } from '../graph/node-registry'
 import { localDraftStore } from '../infrastructure/local-draft-store'
 import { latestOfflineDraft } from '../infrastructure/offline-model-builder-adapter'
-import type { BuilderDiagnostic } from '../graph/diagnostics'
-import { applyFlowPositions, documentToFlow, nodeUiStatus, type BuilderNodeData } from '../graph/graph-document-mapper'
-import { cloneGraphDocument, type BuilderGraphDocument, type BuilderNodeType } from '../graph/graph-schema'
-import { NODE_REGISTRY } from '../graph/node-registry'
-import { checkConnection } from '../graph/graph-validator'
-import { formatPercent, parseMetricNumber } from '../formatMetrics'
 import { AnalysisPanel } from './AnalysisPanel'
 import { DiagnosticsPanel } from './DiagnosticsPanel'
 import { ModelBuilderCanvas } from './ModelBuilderCanvas'
@@ -54,7 +67,9 @@ export function ModelBuilderPage() {
   const [empirical, setEmpirical] = useState('—')
   const [chancesStale, setChancesStale] = useState(false)
   const [analysisNote, setAnalysisNote] = useState(
-    offline ? 'Точный анализ в офлайне недоступен.' : 'Точный анализ выполняется после проверки модели.',
+    offline
+      ? 'Точный анализ в офлайне недоступен.'
+      : 'Точный анализ выполняется после проверки модели.',
   )
   const [connectionError, setConnectionError] = useState('')
   const [gate, setGate] = useState(() => sessionStorage.getItem('slotlab_gate_token') || '')
@@ -68,11 +83,14 @@ export function ModelBuilderPage() {
   const selectedType = graph?.nodes.find((n) => n.id === selectedId)?.type ?? null
   const presentTypes = graph?.nodes.map((node) => node.type) ?? []
 
-  const syncFlow = useCallback((doc: BuilderGraphDocument, nextDiagnostics: readonly BuilderDiagnostic[] = []) => {
-    const flow = documentToFlow(doc, nextDiagnostics)
-    setNodes(flow.nodes)
-    setEdges(flow.edges)
-  }, [setEdges, setNodes])
+  const syncFlow = useCallback(
+    (doc: BuilderGraphDocument, nextDiagnostics: readonly BuilderDiagnostic[] = []) => {
+      const flow = documentToFlow(doc, nextDiagnostics)
+      setNodes(flow.nodes)
+      setEdges(flow.edges)
+    },
+    [setEdges, setNodes],
+  )
 
   const pushHistory = useCallback((doc: BuilderGraphDocument) => {
     history.current.push(cloneGraphDocument(doc))
@@ -175,7 +193,12 @@ export function ModelBuilderPage() {
     setError('')
     try {
       const created = await service.createFromTemplate('Моя модель', templateId)
-      openWorkspace(created, created.provenance === 'local' ? 'Локальный черновик создан.' : 'Серверный черновик создан.')
+      openWorkspace(
+        created,
+        created.provenance === 'local'
+          ? 'Локальный черновик создан.'
+          : 'Серверный черновик создан.',
+      )
       if (created.provenance === 'api' && isRecordDefinition(created.draft.definition)) {
         const compiled = await service.compile(created.graph)
         const saved = await service.saveDraft({
@@ -201,7 +224,9 @@ export function ModelBuilderPage() {
     setBusy(true)
     try {
       const compiled = await service.compile(graph)
-      const previous = isRecordDefinition(workspace.draft.definition) ? workspace.draft.definition : definitionFromGraphPartial(graph)
+      const previous = isRecordDefinition(workspace.draft.definition)
+        ? workspace.draft.definition
+        : definitionFromGraphPartial(graph)
       const draft = await service.saveDraft({
         draftId: workspace.draft.id,
         expectedRevision: workspace.draft.revision,
@@ -282,7 +307,9 @@ export function ModelBuilderPage() {
       setError(result.reason)
       return
     }
-    setEmpirical(`${formatPercent(result.meanReturn)} · seed ${result.seed} · ${result.rounds} раундов`)
+    setEmpirical(
+      `${formatPercent(result.meanReturn)} · seed ${result.seed} · ${result.rounds} раундов`,
+    )
     setChancesStale(false)
   }
 
@@ -293,11 +320,19 @@ export function ModelBuilderPage() {
     }
     setBusy(true)
     try {
-      const version = await service.createVersion(snapshot.id, validation.id, graph?.metadata.name || 'v1')
+      const version = await service.createVersion(
+        snapshot.id,
+        validation.id,
+        graph?.metadata.name || 'v1',
+      )
       await service.publishVersion(version.id)
       setVersionId(version.id)
       setPublished(true)
-      setStatus(service.provenance === 'local' ? 'Локальная demo-публикация создана.' : 'Модель опубликована.')
+      setStatus(
+        service.provenance === 'local'
+          ? 'Локальная demo-публикация создана.'
+          : 'Модель опубликована.',
+      )
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     } finally {
@@ -312,7 +347,9 @@ export function ModelBuilderPage() {
     }
     if (snapshot) {
       if (offline && model?.geometry.visibleRows === 3) {
-        setError('Офлайн-превью 3 reels × 3 rows недоступно: локальная модель поддерживает только 3×5.')
+        setError(
+          'Офлайн-превью 3 reels × 3 rows недоступно: локальная модель поддерживает только 3×5.',
+        )
         return
       }
       window.location.href = `/play/?snapshot=${encodeURIComponent(snapshot.id)}`
@@ -335,8 +372,21 @@ export function ModelBuilderPage() {
 
   const onConnect = useCallback(
     (connection: Connection) => {
-      if (!graph || !connection.source || !connection.target || !connection.sourceHandle || !connection.targetHandle) return
-      const check = checkConnection(graph, connection.source, connection.sourceHandle, connection.target, connection.targetHandle)
+      if (
+        !graph ||
+        !connection.source ||
+        !connection.target ||
+        !connection.sourceHandle ||
+        !connection.targetHandle
+      )
+        return
+      const check = checkConnection(
+        graph,
+        connection.source,
+        connection.sourceHandle,
+        connection.target,
+        connection.targetHandle,
+      )
       if (!check.ok) {
         setConnectionError(check.reason ?? 'Соединение отклонено.')
         return
@@ -376,7 +426,9 @@ export function ModelBuilderPage() {
       if (removed.length > 0) {
         next = cloneGraphDocument(next)
         next.nodes = next.nodes.filter((n) => !removed.includes(n.id))
-        next.edges = next.edges.filter((e) => !removed.includes(e.source) && !removed.includes(e.target))
+        next.edges = next.edges.filter(
+          (e) => !removed.includes(e.source) && !removed.includes(e.target),
+        )
         pushHistory(graph)
         setChancesStale(true)
         void runCompile(next)
@@ -490,7 +542,10 @@ export function ModelBuilderPage() {
         event.preventDefault()
         undo()
       }
-      if ((event.ctrlKey || event.metaKey) && (event.key === 'y' || (event.shiftKey && event.key === 'Z'))) {
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        (event.key === 'y' || (event.shiftKey && event.key === 'Z'))
+      ) {
         event.preventDefault()
         redo()
       }
@@ -501,7 +556,7 @@ export function ModelBuilderPage() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [duplicateSelected, graph, redo, undo])
+  }, [duplicateSelected, redo, undo])
 
   return (
     <div className="builder-shell builder-shell--flow">
@@ -557,11 +612,19 @@ export function ModelBuilderPage() {
             </p>
           ) : null}
           {catalogState === 'ready' && templates.length === 0 ? (
-            <p className="hint">Шаблоны недоступны. Можно импортировать модель или проверить связь с сервером.</p>
+            <p className="hint">
+              Шаблоны недоступны. Можно импортировать модель или проверить связь с сервером.
+            </p>
           ) : null}
           <div className="template-grid">
             {templates.map((item) => (
-              <button key={item.id} type="button" className="template-card" disabled={busy} onClick={() => void createFromTemplate(item.id)}>
+              <button
+                key={item.id}
+                type="button"
+                className="template-card"
+                disabled={busy}
+                onClick={() => void createFromTemplate(item.id)}
+              >
                 <strong>{item.label}</strong>
                 <span>{item.mode || 'шаблон'}</span>
               </button>
@@ -600,10 +663,20 @@ export function ModelBuilderPage() {
             {status}
           </p>
           <div className="flow-drawer-toggle">
-            <button type="button" className="secondary" aria-expanded={paletteOpen} onClick={() => setPaletteOpen((open) => !open)}>
+            <button
+              type="button"
+              className="secondary"
+              aria-expanded={paletteOpen}
+              onClick={() => setPaletteOpen((open) => !open)}
+            >
               {paletteOpen ? 'Скрыть узлы' : 'Узлы'}
             </button>
-            <button type="button" className="secondary" aria-expanded={inspectorOpen} onClick={() => setInspectorOpen((open) => !open)}>
+            <button
+              type="button"
+              className="secondary"
+              aria-expanded={inspectorOpen}
+              onClick={() => setInspectorOpen((open) => !open)}
+            >
               {inspectorOpen ? 'Скрыть инспектор' : 'Инспектор'}
             </button>
           </div>
@@ -629,10 +702,14 @@ export function ModelBuilderPage() {
                 nodeType={selectedType}
                 model={model}
                 modelName={graph.metadata.name}
-                localIssues={diagnostics.filter((item) => item.nodeId === selectedId).map((item) => item.message)}
+                localIssues={diagnostics
+                  .filter((item) => item.nodeId === selectedId)
+                  .map((item) => item.message)}
                 validationMessages={validation?.messages ?? []}
                 validationStatus={validation?.status ?? ''}
-                onModelChange={(nextModel) => commitGraph(applyBuilderModelToGraph(graph, nextModel, model), true)}
+                onModelChange={(nextModel) =>
+                  commitGraph(applyBuilderModelToGraph(graph, nextModel, model), true)
+                }
                 onNameChange={(name) => {
                   const next = cloneGraphDocument(graph)
                   next.metadata.name = name

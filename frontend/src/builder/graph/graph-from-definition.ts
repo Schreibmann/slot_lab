@@ -1,5 +1,10 @@
 import { wireToBuilder } from '../mapDefinition'
-import { BUILDER_VERSION, type BuilderEdge, type BuilderGraphDocument, type BuilderNode } from './graph-schema'
+import {
+  BUILDER_VERSION,
+  type BuilderEdge,
+  type BuilderGraphDocument,
+  type BuilderNode,
+} from './graph-schema'
 import { NODE_REGISTRY } from './node-registry'
 
 function node(
@@ -12,17 +17,26 @@ function node(
   return { id, type, position: { x, y }, config }
 }
 
-function edge(id: string, source: string, sourceHandle: string, target: string, targetHandle: string): BuilderEdge {
+function edge(
+  id: string,
+  source: string,
+  sourceHandle: string,
+  target: string,
+  targetHandle: string,
+): BuilderEdge {
   return { id, source, sourceHandle, target, targetHandle }
 }
 
 export function graphFromDefinition(definition: unknown, name: string): BuilderGraphDocument {
   const model = wireToBuilder(definition)
-  const def = definition && typeof definition === 'object' && !Array.isArray(definition) ? definition : {}
+  const def =
+    definition && typeof definition === 'object' && !Array.isArray(definition) ? definition : {}
   const stripsUnknown = 'strips' in def ? def.strips : undefined
   let ordered: [string[], string[], string[]] = [[], [], []]
   if (Array.isArray(stripsUnknown) && stripsUnknown.length === 3) {
-    const parsed = stripsUnknown.map((strip) => (Array.isArray(strip) ? strip.filter((s): s is string => typeof s === 'string') : []))
+    const parsed = stripsUnknown.map((strip) =>
+      Array.isArray(strip) ? strip.filter((s): s is string => typeof s === 'string') : [],
+    )
     if (parsed[0] && parsed[1] && parsed[2]) ordered = [parsed[0], parsed[1], parsed[2]]
   }
 
@@ -35,8 +49,14 @@ export function graphFromDefinition(definition: unknown, name: string): BuilderG
     node('symbols-1', 'model.symbolCatalog', 80, 280, { symbols: model.symbols }),
     node('reels-1', 'model.reelStrips', 380, 160, { strips: ordered, stopSelection: 'UNIFORM' }),
     node('evaluation-1', 'model.evaluation', 380, 400, { mode: model.mode, lines: model.lines }),
-    node('paytable-1', 'model.paytable', 680, 260, { awards: model.paytable, stakeBasis: 'TOTAL_STAKE' }),
-    node('scatter-1', 'feature.scatter', 680, 500, { tiers: model.scatterTiers, stakeBasis: 'TOTAL_STAKE' }),
+    node('paytable-1', 'model.paytable', 680, 260, {
+      awards: model.paytable,
+      stakeBasis: 'TOTAL_STAKE',
+    }),
+    node('scatter-1', 'feature.scatter', 680, 500, {
+      tiers: model.scatterTiers,
+      stakeBasis: 'TOTAL_STAKE',
+    }),
     node('free-spins-1', 'feature.freeSpins', 980, 500, {
       freeSpinStandardMult: model.freeSpinStandardMult,
       allowScatterRetrigger: model.allowScatterRetrigger,
