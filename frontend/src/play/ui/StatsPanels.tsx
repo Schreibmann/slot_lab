@@ -1,4 +1,10 @@
-import { formatVC, type LedgerItem, type RoundData, type SessionInfo, type SpinData } from '../presentation'
+import {
+  formatVC,
+  type LedgerItem,
+  type RoundData,
+  type SessionInfo,
+  type SpinData,
+} from '../presentation'
 
 type Props = {
   session: SessionInfo
@@ -22,7 +28,15 @@ function signed(value: number): string {
   return `${value > 0 ? '+' : ''}${formatVC(value)}`
 }
 
-export function StatsPanels({ session, rounds, ledger, selectedRoundId, canReplay, onSelectRound, onReplay }: Props) {
+export function StatsPanels({
+  session,
+  rounds,
+  ledger,
+  selectedRoundId,
+  canReplay,
+  onSelectRound,
+  onReplay,
+}: Props) {
   const totalStake = rounds.reduce((a, r) => a + r.paidStake, 0)
   const totalPayout = rounds.reduce((a, r) => a + r.totalPayout, 0)
   const hits = rounds.filter((r) => r.totalPayout > 0).length
@@ -50,7 +64,9 @@ export function StatsPanels({ session, rounds, ledger, selectedRoundId, canRepla
           </div>
           <div>
             <dt>Итог</dt>
-            <dd className={totalPayout - totalStake >= 0 ? 'is-win' : 'is-loss'}>{signed(totalPayout - totalStake)} VC</dd>
+            <dd className={totalPayout - totalStake >= 0 ? 'is-win' : 'is-loss'}>
+              {signed(totalPayout - totalStake)} VC
+            </dd>
           </div>
           <div>
             <dt>С выигрышем</dt>
@@ -80,8 +96,12 @@ export function StatsPanels({ session, rounds, ledger, selectedRoundId, canRepla
                   onClick={() => onSelectRound(r.id)}
                 >
                   <span>#{r.roundIndex}</span>
-                  <span className={r.totalPayout > 0 ? 'is-win' : ''}>{formatVC(r.totalPayout)}</span>
-                  <span className={r.netResult >= 0 ? 'is-win' : 'is-loss'}>{signed(r.netResult)}</span>
+                  <span className={r.totalPayout > 0 ? 'is-win' : ''}>
+                    {formatVC(r.totalPayout)}
+                  </span>
+                  <span className={r.netResult >= 0 ? 'is-win' : 'is-loss'}>
+                    {signed(r.netResult)}
+                  </span>
                   {r.bonus.length > 0 && <span className="play-tag">FS {r.bonus.length}</span>}
                 </button>
               </li>
@@ -94,7 +114,12 @@ export function StatsPanels({ session, rounds, ledger, selectedRoundId, canRepla
         <details className="play-panel" open>
           <summary>Раунд #{selected.roundIndex}</summary>
           <RoundDetails round={selected} />
-          <button type="button" className="play-replay" disabled={!canReplay} onClick={() => onReplay(selected)}>
+          <button
+            type="button"
+            className="play-replay"
+            disabled={!canReplay}
+            onClick={() => onReplay(selected)}
+          >
             Повторить анимацию
           </button>
         </details>
@@ -103,15 +128,18 @@ export function StatsPanels({ session, rounds, ledger, selectedRoundId, canRepla
       <details className="play-panel">
         <summary>Журнал баланса</summary>
         <ul className="play-ledger">
-          {[...ledger].reverse().slice(0, 80).map((e) => (
-            <li key={e.id}>
-              <span>{LEDGER_LABEL[e.type] ?? e.type}</span>
-              <span className={e.type === 'STAKE_DEBIT' ? 'is-loss' : 'is-win'}>
-                {e.type === 'STAKE_DEBIT' ? '−' : '+'}
-                {formatVC(Math.abs(e.amount))}
-              </span>
-            </li>
-          ))}
+          {[...ledger]
+            .reverse()
+            .slice(0, 80)
+            .map((e) => (
+              <li key={e.id}>
+                <span>{LEDGER_LABEL[e.type] ?? e.type}</span>
+                <span className={e.type === 'STAKE_DEBIT' ? 'is-loss' : 'is-win'}>
+                  {e.type === 'STAKE_DEBIT' ? '−' : '+'}
+                  {formatVC(Math.abs(e.amount))}
+                </span>
+              </li>
+            ))}
         </ul>
       </details>
     </aside>
@@ -136,9 +164,15 @@ function RoundDetails({ round }: { round: RoundData }) {
         </div>
       </dl>
       <SpinSummary title="Основной спин" spin={round.base} />
-      {round.bonus.map((s, i) => (
-        <SpinSummary key={i} title={`Бесплатный спин ${i + 1}`} spin={s} />
-      ))}
+      {round.bonus
+        .map((s, index) => ({ spin: s, index }))
+        .map(({ spin, index }) => (
+          <SpinSummary
+            key={`fs-${index}-${spin.stops.join('-')}-${spin.spinPayout}`}
+            title={`Бесплатный спин ${index + 1}`}
+            spin={spin}
+          />
+        ))}
     </div>
   )
 }
@@ -153,26 +187,30 @@ function SpinSummary({ title, spin }: { title: string; spin: SpinData }) {
       </p>
       <table className="play-grid" aria-label={`${title}: символы`}>
         <tbody>
-          {Array.from({ length: rows }, (_, row) => (
+          {Array.from({ length: rows }, (_, row) => row).map((row) => (
             <tr key={row}>
-              {spin.grid.map((col, c) => (
-                <td key={c}>{col[row]}</td>
-              ))}
+              {spin.grid
+                .map((col, colIndex) => ({ col, colIndex }))
+                .map(({ col, colIndex }) => (
+                  <td key={colIndex}>{col[row]}</td>
+                ))}
             </tr>
           ))}
         </tbody>
       </table>
       {spin.wins.length > 0 && (
         <ul className="play-wins">
-          {spin.wins.slice(0, 12).map((w, i) => (
-            <li key={i}>
+          {spin.wins.slice(0, 12).map((w) => (
+            <li key={`${w.lineIndex}-${w.symbol}-${w.rows.join('-')}-${w.award}`}>
               {w.symbol} · ряды {w.rows.map((r) => r + 1).join('-')} · {formatVC(w.award)}
             </li>
           ))}
           {spin.wins.length > 12 && <li>… ещё {spin.wins.length - 12}</li>}
         </ul>
       )}
-      {spin.scatterAward > 0 && <p className="play-muted">Scatter: {formatVC(spin.scatterAward)}</p>}
+      {spin.scatterAward > 0 && (
+        <p className="play-muted">Scatter: {formatVC(spin.scatterAward)}</p>
+      )}
     </div>
   )
 }

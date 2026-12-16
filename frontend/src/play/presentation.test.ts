@@ -10,8 +10,8 @@ import {
   parseSpin,
   scatterCells,
   winCells,
-  winTier,
   windowAt,
+  winTier,
 } from './presentation'
 
 describe('windowAt', () => {
@@ -161,7 +161,9 @@ describe('win cell mapping', () => {
       ['A', 'SC'],
       ['SCATTER', 'B'],
     ]
-    expect(scatterCells(grid, [{ id: 'SC', label: 'S', role: 'SCATTER' }])).toEqual([{ col: 0, row: 1 }])
+    expect(scatterCells(grid, [{ id: 'SC', label: 'S', role: 'SCATTER' }])).toEqual([
+      { col: 0, row: 1 },
+    ])
     expect(scatterCells(grid, [])).toEqual([{ col: 1, row: 0 }])
   })
 })
@@ -180,7 +182,12 @@ describe('winTier', () => {
 describe('parseCatalog', () => {
   it('merges published and preview entries', () => {
     const items = parseCatalog(
-      { items: [{ version_id: 'v1', label: 'One', mode: 'PAYLINES', geometry: '3x3' }, { label: 'x' }] },
+      {
+        items: [
+          { version_id: 'v1', label: 'One', mode: 'PAYLINES', geometry: '3x3' },
+          { label: 'x' },
+        ],
+      },
       { items: [{ snapshot_id: 's1', geometry: '3x5' }] },
     )
     expect(items).toEqual([

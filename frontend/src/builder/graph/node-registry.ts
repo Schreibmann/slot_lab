@@ -15,54 +15,214 @@ export type NodeRegistryEntry = {
 }
 
 const geometryPorts: readonly PortDefinition[] = [
-  { id: 'geometry', direction: 'output', dataType: 'Geometry', required: false, description: 'Геометрия поля' },
+  {
+    id: 'geometry',
+    direction: 'output',
+    dataType: 'Geometry',
+    required: false,
+    description: 'Геометрия поля',
+  },
 ]
 
 const symbolPorts: readonly PortDefinition[] = [
-  { id: 'symbols', direction: 'output', dataType: 'SymbolCatalog', required: false, description: 'Каталог символов' },
+  {
+    id: 'symbols',
+    direction: 'output',
+    dataType: 'SymbolCatalog',
+    required: false,
+    description: 'Каталог символов',
+  },
 ]
 
 const reelPorts: readonly PortDefinition[] = [
-  { id: 'geometry', direction: 'input', dataType: 'Geometry', required: true, maxConnections: 1, description: 'Геометрия' },
-  { id: 'symbols', direction: 'input', dataType: 'SymbolCatalog', required: true, maxConnections: 1, description: 'Символы' },
-  { id: 'reels', direction: 'output', dataType: 'ReelConfiguration', required: false, description: 'Ленты барабанов' },
+  {
+    id: 'geometry',
+    direction: 'input',
+    dataType: 'Geometry',
+    required: true,
+    maxConnections: 1,
+    description: 'Геометрия',
+  },
+  {
+    id: 'symbols',
+    direction: 'input',
+    dataType: 'SymbolCatalog',
+    required: true,
+    maxConnections: 1,
+    description: 'Символы',
+  },
+  {
+    id: 'reels',
+    direction: 'output',
+    dataType: 'ReelConfiguration',
+    required: false,
+    description: 'Ленты барабанов',
+  },
 ]
 
 const evaluationPorts: readonly PortDefinition[] = [
-  { id: 'geometry', direction: 'input', dataType: 'Geometry', required: true, maxConnections: 1, description: 'Геометрия' },
-  { id: 'evaluation', direction: 'output', dataType: 'EvaluationRules', required: false, description: 'Правила оценки' },
+  {
+    id: 'geometry',
+    direction: 'input',
+    dataType: 'Geometry',
+    required: true,
+    maxConnections: 1,
+    description: 'Геометрия',
+  },
+  {
+    id: 'evaluation',
+    direction: 'output',
+    dataType: 'EvaluationRules',
+    required: false,
+    description: 'Правила оценки',
+  },
 ]
 
 const paytablePorts: readonly PortDefinition[] = [
-  { id: 'symbols', direction: 'input', dataType: 'SymbolCatalog', required: true, maxConnections: 1, description: 'Символы' },
-  { id: 'paytable', direction: 'output', dataType: 'Paytable', required: false, description: 'Таблица выплат' },
+  {
+    id: 'symbols',
+    direction: 'input',
+    dataType: 'SymbolCatalog',
+    required: true,
+    maxConnections: 1,
+    description: 'Символы',
+  },
+  {
+    id: 'paytable',
+    direction: 'output',
+    dataType: 'Paytable',
+    required: false,
+    description: 'Таблица выплат',
+  },
 ]
 
 const scatterPorts: readonly PortDefinition[] = [
-  { id: 'symbols', direction: 'input', dataType: 'SymbolCatalog', required: true, maxConnections: 1, description: 'Символы' },
-  { id: 'scatter', direction: 'output', dataType: 'ScatterRules', required: false, description: 'Правила Scatter' },
+  {
+    id: 'symbols',
+    direction: 'input',
+    dataType: 'SymbolCatalog',
+    required: true,
+    maxConnections: 1,
+    description: 'Символы',
+  },
+  {
+    id: 'scatter',
+    direction: 'output',
+    dataType: 'ScatterRules',
+    required: false,
+    description: 'Правила Scatter',
+  },
 ]
 
 const freeSpinPorts: readonly PortDefinition[] = [
-  { id: 'scatter', direction: 'input', dataType: 'ScatterRules', required: true, maxConnections: 1, description: 'Scatter' },
-  { id: 'features', direction: 'output', dataType: 'FeatureRules', required: false, description: 'Бонусные правила' },
+  {
+    id: 'scatter',
+    direction: 'input',
+    dataType: 'ScatterRules',
+    required: true,
+    maxConnections: 1,
+    description: 'Scatter',
+  },
+  {
+    id: 'features',
+    direction: 'output',
+    dataType: 'FeatureRules',
+    required: false,
+    description: 'Бонусные правила',
+  },
 ]
 
 const payoutPorts: readonly PortDefinition[] = [
-  { id: 'evaluation', direction: 'input', dataType: 'EvaluationRules', required: true, maxConnections: 1, description: 'Оценка' },
-  { id: 'paytable', direction: 'input', dataType: 'Paytable', required: true, maxConnections: 1, description: 'Выплаты' },
-  { id: 'features', direction: 'input', dataType: 'FeatureRules', required: false, maxConnections: 1, description: 'Бонусы' },
-  { id: 'payoutPolicy', direction: 'output', dataType: 'PayoutPolicy', required: false, description: 'Политика выплат' },
+  {
+    id: 'evaluation',
+    direction: 'input',
+    dataType: 'EvaluationRules',
+    required: true,
+    maxConnections: 1,
+    description: 'Оценка',
+  },
+  {
+    id: 'paytable',
+    direction: 'input',
+    dataType: 'Paytable',
+    required: true,
+    maxConnections: 1,
+    description: 'Выплаты',
+  },
+  {
+    id: 'features',
+    direction: 'input',
+    dataType: 'FeatureRules',
+    required: false,
+    maxConnections: 1,
+    description: 'Бонусы',
+  },
+  {
+    id: 'payoutPolicy',
+    direction: 'output',
+    dataType: 'PayoutPolicy',
+    required: false,
+    description: 'Политика выплат',
+  },
 ]
 
 const outputPorts: readonly PortDefinition[] = [
-  { id: 'geometry', direction: 'input', dataType: 'Geometry', required: true, maxConnections: 1, description: 'Геометрия' },
-  { id: 'reels', direction: 'input', dataType: 'ReelConfiguration', required: true, maxConnections: 1, description: 'Барабаны' },
-  { id: 'evaluation', direction: 'input', dataType: 'EvaluationRules', required: true, maxConnections: 1, description: 'Оценка' },
-  { id: 'paytable', direction: 'input', dataType: 'Paytable', required: true, maxConnections: 1, description: 'Выплаты' },
-  { id: 'scatter', direction: 'input', dataType: 'ScatterRules', required: false, maxConnections: 1, description: 'Scatter' },
-  { id: 'features', direction: 'input', dataType: 'FeatureRules', required: false, maxConnections: 1, description: 'Бонусы' },
-  { id: 'payoutPolicy', direction: 'input', dataType: 'PayoutPolicy', required: true, maxConnections: 1, description: 'Политика выплат' },
+  {
+    id: 'geometry',
+    direction: 'input',
+    dataType: 'Geometry',
+    required: true,
+    maxConnections: 1,
+    description: 'Геометрия',
+  },
+  {
+    id: 'reels',
+    direction: 'input',
+    dataType: 'ReelConfiguration',
+    required: true,
+    maxConnections: 1,
+    description: 'Барабаны',
+  },
+  {
+    id: 'evaluation',
+    direction: 'input',
+    dataType: 'EvaluationRules',
+    required: true,
+    maxConnections: 1,
+    description: 'Оценка',
+  },
+  {
+    id: 'paytable',
+    direction: 'input',
+    dataType: 'Paytable',
+    required: true,
+    maxConnections: 1,
+    description: 'Выплаты',
+  },
+  {
+    id: 'scatter',
+    direction: 'input',
+    dataType: 'ScatterRules',
+    required: false,
+    maxConnections: 1,
+    description: 'Scatter',
+  },
+  {
+    id: 'features',
+    direction: 'input',
+    dataType: 'FeatureRules',
+    required: false,
+    maxConnections: 1,
+    description: 'Бонусы',
+  },
+  {
+    id: 'payoutPolicy',
+    direction: 'input',
+    dataType: 'PayoutPolicy',
+    required: true,
+    maxConnections: 1,
+    description: 'Политика выплат',
+  },
 ]
 
 export const NODE_REGISTRY: Record<BuilderNodeType, NodeRegistryEntry> = {

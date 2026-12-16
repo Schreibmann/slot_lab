@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import {
-  REFERENCE_STRIP_CHECKSUMS,
   buildReferenceStrips,
   buildVisibleGrid,
   countScatter,
+  defaultRuleBook,
   evaluateSpin,
   FREE_SPIN_STANDARD_MULTIPLIER,
   geo3x5,
   paylines3x5,
   playPaidRound,
+  profile3x5Paylines,
   Rat,
+  REFERENCE_STRIP_CHECKSUMS,
   scatterOutcomeWithRules,
   stakeContextFor,
   stripSHA256,
-  profile3x5Paylines,
-  defaultRuleBook,
 } from './index'
 
 describe('reference strips', () => {
@@ -82,7 +82,13 @@ describe('playPaidRound', () => {
           const grid = buildVisibleGrid(profile.strips, [s0, s1, s2], geo3x5())
           const c = countScatter(grid)
           if (c >= 3) {
-            const out = scatterOutcomeWithRules(c, Rat.must(25, 1), Rat.must(1, 1), true, defaultRuleBook())
+            const out = scatterOutcomeWithRules(
+              c,
+              Rat.must(25, 1),
+              Rat.must(1, 1),
+              true,
+              defaultRuleBook(),
+            )
             grant = out.freeSpins
             base = [s0, s1, s2]
           }

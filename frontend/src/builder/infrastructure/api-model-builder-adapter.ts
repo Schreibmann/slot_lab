@@ -9,11 +9,13 @@ import {
   parseValidation,
   parseVersion,
 } from '../../api'
+import type {
+  ModelBuilderApplicationService,
+  WorkspaceDraft,
+} from '../application/model-builder-service'
 import { compileModelGraph } from '../graph/graph-compiler'
 import { graphFromDefinition } from '../graph/graph-from-definition'
-import { parseGraphDocument } from '../graph/graph-schema'
-import type { ModelBuilderApplicationService, WorkspaceDraft } from '../application/model-builder-service'
-import { isRecord } from '../graph/graph-schema'
+import { isRecord, parseGraphDocument } from '../graph/graph-schema'
 
 function graphFromDraft(definition: unknown, graphDocument: unknown, name: string) {
   const parsed = parseGraphDocument(graphDocument)
@@ -70,14 +72,21 @@ export function createApiModelBuilderService(): ModelBuilderApplicationService {
       return parseSnapshot(await apiJSON(`/api/v1/drafts/${draftId}/snapshots`, { method: 'POST' }))
     },
     async validateSnapshot(snapshotId) {
-      return parseValidation(await apiJSON(`/api/v1/snapshots/${snapshotId}/validate`, { method: 'POST' }))
+      return parseValidation(
+        await apiJSON(`/api/v1/snapshots/${snapshotId}/validate`, { method: 'POST' }),
+      )
     },
     async analyzeSnapshot(snapshotId) {
-      return parseAnalysis(await apiJSON(`/api/v1/snapshots/${snapshotId}/analyze`, { method: 'POST' }))
+      return parseAnalysis(
+        await apiJSON(`/api/v1/snapshots/${snapshotId}/analyze`, { method: 'POST' }),
+      )
     },
     async runMonteCarlo(input) {
       if (!input.versionId) {
-        return { unavailable: true, reason: 'Monte Carlo в API-режиме запускается для опубликованной версии каталога.' }
+        return {
+          unavailable: true,
+          reason: 'Monte Carlo в API-режиме запускается для опубликованной версии каталога.',
+        }
       }
       const started = await apiJSON('/api/v1/simulations', {
         method: 'POST',
@@ -91,7 +100,12 @@ export function createApiModelBuilderService(): ModelBuilderApplicationService {
         return { unavailable: true, reason: 'Симуляция не вернула empirical mean.' }
       }
       const mean = Number(started.mean_return_x)
-      return { evidenceClass: 'EMPIRICAL', rounds: input.rounds, seed: input.seed, meanReturn: Number.isFinite(mean) ? mean : 0 }
+      return {
+        evidenceClass: 'EMPIRICAL',
+        rounds: input.rounds,
+        seed: input.seed,
+        meanReturn: Number.isFinite(mean) ? mean : 0,
+      }
     },
     async createVersion(snapshotId, validationId, label) {
       const version = parseVersion(
@@ -115,11 +129,19 @@ export function createApiModelBuilderService(): ModelBuilderApplicationService {
       const graphSource = payload.graph ?? (payload.schemaVersion === 1 ? payload : undefined)
       const parsed = graphSource ? parseGraphDocument(graphSource) : null
       let definition: unknown = payload.definition ?? payload
-      if (isRecord(definition) && 'exported' in payload && isRecord(payload.exported) && payload.exported.definition) {
+      if (
+        isRecord(definition) &&
+        'exported' in payload &&
+        isRecord(payload.exported) &&
+        payload.exported.definition
+      ) {
         definition = payload.exported.definition
       }
       if (parsed?.ok) {
-        const compiled = await compileModelGraph({ graph: parsed.document, expectedModelSchemaVersion: '1' })
+        const compiled = await compileModelGraph({
+          graph: parsed.document,
+          expectedModelSchemaVersion: '1',
+        })
         if (compiled.ok && compiled.modelDefinition) definition = compiled.modelDefinition
       }
       const created = await apiJSON('/api/v1/imports', {
@@ -127,7 +149,10 @@ export function createApiModelBuilderService(): ModelBuilderApplicationService {
         body: JSON.stringify({
           name,
           definition,
-          format: typeof payload.format === 'string' && payload.format === 'slotlab-definition-export-v1' ? payload.format : '',
+          format:
+            typeof payload.format === 'string' && payload.format === 'slotlab-definition-export-v1'
+              ? payload.format
+              : '',
         }),
       })
       if (!isRecord(created) || !isRecord(created.draft) || typeof created.draft.id !== 'string') {

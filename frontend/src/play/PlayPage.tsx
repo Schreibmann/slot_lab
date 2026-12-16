@@ -1,29 +1,29 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { apiJSON, setToken } from '../api'
+import type { SlotStage } from './engine/SlotStage'
+import { offlineCatalog } from './offline/localEmulator'
+import { useOfflineMode } from './offline/useOfflineMode'
 import {
+  type CatalogItem,
   field,
   formatVC,
+  type LedgerItem,
+  type Presentation,
   parseCatalog,
   parseLedger,
   parsePresentation,
   parseRound,
   parseRounds,
   parseSession,
-  winTier,
-  type CatalogItem,
-  type LedgerItem,
-  type Presentation,
   type RoundData,
   type SessionInfo,
+  winTier,
 } from './presentation'
-import type { SlotStage } from './engine/SlotStage'
-import { usePrefersReducedMotion, useSlotStage } from './useSlotStage'
 import { ControlBar } from './ui/ControlBar'
 import { HudPanel } from './ui/HudPanel'
 import { StatsPanels } from './ui/StatsPanels'
-import { useOfflineMode } from './offline/OfflineContext'
-import { offlineCatalog } from './offline/localEmulator'
+import { usePrefersReducedMotion, useSlotStage } from './useSlotStage'
 import './play.css'
 
 type Stops = [number, number, number]
@@ -45,14 +45,16 @@ async function sleepUnless(ms: number, stop: () => boolean): Promise<void> {
 }
 
 function idempotencyKey(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID()
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function')
+    return crypto.randomUUID()
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
 }
 
 function humanError(e: unknown): string {
   const msg = e instanceof Error ? e.message : String(e)
   if (/insufficient/i.test(msg)) return 'Недостаточно средств для ставки. Начните новую сессию.'
-  if (/unauthorized|forbidden|token/i.test(msg)) return 'Нужен ключ лаборатории (поле справа вверху).'
+  if (/unauthorized|forbidden|token/i.test(msg))
+    return 'Нужен ключ лаборатории (поле справа вверху).'
   if (/not found/i.test(msg)) return 'Модель или сессия не найдена.'
   if (/3 reels × 3 rows/i.test(msg)) return msg
   return msg
@@ -79,8 +81,11 @@ export default function PlayPage() {
   const [selected, setSelected] = useState('')
   const [session, setSession] = useState<SessionInfo | null>(null)
   const [presentation, setPresentation] = useState<Presentation | null>(null)
-  const [readyFor, setReadyFor] = useState<{ stage: SlotStage; presentation: Presentation } | null>(null)
-  const stageReady = readyFor !== null && readyFor.stage === stage && readyFor.presentation === presentation
+  const [readyFor, setReadyFor] = useState<{ stage: SlotStage; presentation: Presentation } | null>(
+    null,
+  )
+  const stageReady =
+    readyFor !== null && readyFor.stage === stage && readyFor.presentation === presentation
   const [rounds, setRounds] = useState<RoundData[]>([])
   const [ledger, setLedger] = useState<LedgerItem[]>([])
   const [selectedRoundId, setSelectedRoundId] = useState('')
@@ -118,10 +123,10 @@ export default function PlayPage() {
     setAuto(value)
   }, [])
 
-  const setBusyBoth = (value: boolean) => {
+  const setBusyBoth = useCallback((value: boolean) => {
     busyRef.current = value
     setBusy(value)
-  }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -131,19 +136,21 @@ export default function PlayPage() {
       setSelected((cur) => cur || (items[0] ? itemKey(items[0].source, items[0].id) : ''))
       return
     }
-    Promise.allSettled([apiJSON('/api/v1/catalog'), apiJSON('/api/v1/preview-snapshots')]).then(([pub, prev]) => {
-      if (cancelled) return
-      const items = parseCatalog(
-        pub.status === 'fulfilled' ? pub.value : null,
-        prev.status === 'fulfilled' ? prev.value : null,
-      )
-      setCatalog(items)
-      setSelected((cur) => cur || (items[0] ? itemKey(items[0].source, items[0].id) : ''))
-    })
+    Promise.allSettled([apiJSON('/api/v1/catalog'), apiJSON('/api/v1/preview-snapshots')]).then(
+      ([pub, prev]) => {
+        if (cancelled) return
+        const items = parseCatalog(
+          pub.status === 'fulfilled' ? pub.value : null,
+          prev.status === 'fulfilled' ? prev.value : null,
+        )
+        setCatalog(items)
+        setSelected((cur) => cur || (items[0] ? itemKey(items[0].source, items[0].id) : ''))
+      },
+    )
     return () => {
       cancelled = true
     }
-  }, [gate, offline])
+  }, [offline])
 
   useEffect(() => {
     stage?.setReducedMotion(reducedMotion)
@@ -214,7 +221,8 @@ export default function PlayPage() {
       setAnnounce('')
       try {
         if (offline) {
-          const created = source === 'preview' ? emulator.createPreviewSession(id) : emulator.createSession(id)
+          const created =
+            source === 'preview' ? emulator.createPreviewSession(id) : emulator.createSession(id)
           const sess = created.session
           const p = created.presentation
           stopsRef.current = randomStops(p)
@@ -232,8 +240,14 @@ export default function PlayPage() {
         }
         const created =
           source === 'published'
-            ? await apiJSON('/api/v1/sessions', { method: 'POST', body: JSON.stringify({ version_id: id }) })
-            : await apiJSON('/api/v1/preview-sessions', { method: 'POST', body: JSON.stringify({ snapshot_id: id }) })
+            ? await apiJSON('/api/v1/sessions', {
+                method: 'POST',
+                body: JSON.stringify({ version_id: id }),
+              })
+            : await apiJSON('/api/v1/preview-sessions', {
+                method: 'POST',
+                body: JSON.stringify({ snapshot_id: id }),
+              })
         const sess = parseSession(field(created, 'session'))
         const p = parsePresentation(await apiJSON(`/api/v1/sessions/${sess.id}/presentation`))
         stopsRef.current = randomStops(p)
@@ -246,7 +260,9 @@ export default function PlayPage() {
         setShownBalance(sess.balance)
         setLastWin(0)
         setSelected(itemKey(source, id))
-        setSearchParams(source === 'published' ? { version: id } : { snapshot: id }, { replace: true })
+        setSearchParams(source === 'published' ? { version: id } : { snapshot: id }, {
+          replace: true,
+        })
       } catch (e) {
         setError(humanError(e))
       } finally {
@@ -300,30 +316,39 @@ export default function PlayPage() {
     setLastWin(0)
     setAnnounce('')
     setError('')
-  }, [offline, setAutoBoth])
+  }, [setAutoBoth])
 
   /** Base result, free spins, big win. Reels must already be landed on round.base. */
   const playOutcome = useCallback(async (s: SlotStage, round: RoundData, cycle: boolean) => {
     await s.presentSpin(round.base, { cycle: cycle && round.bonus.length === 0 })
     if (round.bonus.length > 0) {
-      await s.banner('БЕСПЛАТНЫЕ ВРАЩЕНИЯ', `×${round.base.freeSpinsGrant || round.bonus.length}`, 1600)
+      await s.banner(
+        'БЕСПЛАТНЫЕ ВРАЩЕНИЯ',
+        `×${round.base.freeSpinsGrant || round.bonus.length}`,
+        1600,
+      )
       let fsWin = 0
       for (let i = 0; i < round.bonus.length; i++) {
         const spin = round.bonus[i]
-        s.setFreeSpins(`БЕСПЛАТНЫЕ ВРАЩЕНИЯ ${i + 1} / ${round.bonus.length} · ${formatVC(fsWin)} VC`)
+        s.setFreeSpins(
+          `БЕСПЛАТНЫЕ ВРАЩЕНИЯ ${i + 1} / ${round.bonus.length} · ${formatVC(fsWin)} VC`,
+        )
         s.startSpin()
         await sleepUnless(380, () => s.isHurried)
         await s.land(spin.stops)
         await s.presentSpin(spin, { cycle: false })
         fsWin += spin.spinPayout
-        s.setFreeSpins(`БЕСПЛАТНЫЕ ВРАЩЕНИЯ ${i + 1} / ${round.bonus.length} · ${formatVC(fsWin)} VC`)
+        s.setFreeSpins(
+          `БЕСПЛАТНЫЕ ВРАЩЕНИЯ ${i + 1} / ${round.bonus.length} · ${formatVC(fsWin)} VC`,
+        )
         if (spin.freeSpinsGrant > 0) await s.banner('ЕЩЁ ВРАЩЕНИЯ', `+${spin.freeSpinsGrant}`, 1200)
       }
       await s.banner('ИТОГ БОНУСА', `${formatVC(fsWin)} VC`, 1700)
       s.setFreeSpins(null)
     }
     const tier = winTier(round.totalPayout, round.paidStake)
-    if (tier === 'big' || tier === 'mega' || tier === 'epic') await s.bigWin(round.totalPayout, tier)
+    if (tier === 'big' || tier === 'mega' || tier === 'epic')
+      await s.bigWin(round.totalPayout, tier)
   }, [])
 
   const spin = useCallback(async () => {
@@ -393,7 +418,7 @@ export default function PlayPage() {
         window.setTimeout(() => spinRef.current(), 220)
       }
     }
-  }, [emulator, playOutcome, refreshHistory, setAutoBoth])
+  }, [emulator, playOutcome, refreshHistory, setAutoBoth, setBusyBoth])
 
   useLayoutEffect(() => {
     spinRef.current = () => void spin()
@@ -414,7 +439,7 @@ export default function PlayPage() {
       stopsRef.current = last.stops
       setBusyBoth(false)
     },
-    [playOutcome, setAutoBoth],
+    [playOutcome, setAutoBoth, setBusyBoth],
   )
 
   const onSpinButton = useCallback(() => {
@@ -434,7 +459,8 @@ export default function PlayPage() {
     const onKey = (ev: KeyboardEvent) => {
       if (ev.code !== 'Space' || ev.repeat) return
       const t = ev.target
-      if (t instanceof HTMLElement && t.closest('input, select, textarea, button, summary, a')) return
+      if (t instanceof HTMLElement && t.closest('input, select, textarea, button, summary, a'))
+        return
       ev.preventDefault()
       onSpinButton()
     }
@@ -451,7 +477,9 @@ export default function PlayPage() {
     if (!busyRef.current) spinRef.current()
   }
 
-  const canSpin = Boolean(session && stageReady && !busy && !opening && session.balance >= session.stakePerSpin)
+  const canSpin = Boolean(
+    session && stageReady && !busy && !opening && session.balance >= session.stakePerSpin,
+  )
   const selectedItem = catalog.find((c) => itemKey(c.source, c.id) === selected)
   const published = catalog.filter((c) => c.source === 'published')
   const previews = catalog.filter((c) => c.source === 'preview')
@@ -493,7 +521,7 @@ export default function PlayPage() {
           )}
           <p className="lead">
             {offline
-              ? 'Офлайн: результат считает локальная модель 3×5 — сервер недоступен.'
+              ? 'Офлайн: результат считает локальная модель 3×5. Конструктор доступен локально, Math Lab скрыт.'
               : 'Результат каждого спина считает сервер — анимация только показывает его.'}
           </p>
           {offline && (
@@ -516,20 +544,30 @@ export default function PlayPage() {
               }}
             >
               {!selectKnown && <option value={selected}>Текущая сессия</option>}
-              {catalog.length === 0 && selected === '' && <option value="">Нет опубликованных моделей</option>}
+              {catalog.length === 0 && selected === '' && (
+                <option value="">Нет опубликованных моделей</option>
+              )}
               {published.length > 0 && (
                 <optgroup label={offline ? 'Локальные 3×5' : 'Опубликованные'}>
                   {published.map((c) => (
-                    <option key={c.id} value={itemKey(c.source, c.id)} title={`${c.label} · ${c.geometry}`}>
+                    <option
+                      key={c.id}
+                      value={itemKey(c.source, c.id)}
+                      title={`${c.label} · ${c.geometry}`}
+                    >
                       {c.label} · {c.geometry}
                     </option>
                   ))}
                 </optgroup>
               )}
-              {!offline && previews.length > 0 && (
-                <optgroup label="Preview из конструктора">
+              {previews.length > 0 && (
+                <optgroup label={offline ? 'Локальный preview' : 'Preview из конструктора'}>
                   {previews.map((c) => (
-                    <option key={c.id} value={itemKey(c.source, c.id)} title={`${c.label} · ${c.geometry}`}>
+                    <option
+                      key={c.id}
+                      value={itemKey(c.source, c.id)}
+                      title={`${c.label} · ${c.geometry}`}
+                    >
                       {c.label} · {c.geometry}
                     </option>
                   ))}
@@ -552,15 +590,17 @@ export default function PlayPage() {
               />
             </label>
           )}
-          {!offline && (
-            <p className="nav-links">
-              <a href="/play/">Эмулятор</a>
-              <span aria-hidden="true">·</span>
-              <a href="/builder/">Конструктор</a>
-              <span aria-hidden="true">·</span>
-              <a href="/lab/">Math Lab</a>
-            </p>
-          )}
+          <p className="nav-links">
+            <a href="/play/">Эмулятор</a>
+            <span aria-hidden="true">·</span>
+            <a href="/builder/">Конструктор</a>
+            {!offline && (
+              <>
+                <span aria-hidden="true">·</span>
+                <a href="/lab/">Math Lab</a>
+              </>
+            )}
+          </p>
         </div>
       </header>
 
@@ -579,13 +619,7 @@ export default function PlayPage() {
             onStakeDown={() => adjustStake(-1)}
           />
           <div className={`play-stage-wrap${offline ? ' play-stage-wrap--compact' : ''}`}>
-            <div
-              className="play-stage"
-              ref={hostRef}
-              onClick={() => busyRef.current && stageRef.current?.hurry()}
-              role="img"
-              aria-label="Барабаны слота"
-            />
+            <div className="play-stage" ref={hostRef} role="img" aria-label="Барабаны слота" />
             {!stageReady && (
               <div className="play-stage__placeholder">
                 {stageError

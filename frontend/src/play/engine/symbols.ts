@@ -147,10 +147,19 @@ export const COIN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64
 export type Rect = { x: number; y: number; w: number; h: number }
 
 /** Metallic cabinet frame with dark reel windows. */
-export function cabinetSvg(width: number, height: number, windows: Rect[], radius: number, frameOnly = false): string {
+export function cabinetSvg(
+  width: number,
+  height: number,
+  windows: Rect[],
+  radius: number,
+  frameOnly = false,
+): string {
   // rx=0 so adjacent wells meet without rounded-corner seams; no per-reel rims when flush.
   const holes = windows
-    .map((r) => `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="0" fill="${frameOnly ? '#070a10' : 'url(#well)'}"/>`)
+    .map(
+      (r) =>
+        `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" rx="0" fill="${frameOnly ? '#070a10' : 'url(#well)'}"/>`,
+    )
     .join('')
   const body = frameOnly
     ? `<rect x="3" y="3" width="${width - 6}" height="${height - 6}" rx="${Math.max(radius * 1.4, 12)}" fill="none" stroke="url(#edge)" stroke-width="5"/>`

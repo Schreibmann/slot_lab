@@ -1,18 +1,9 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { type ReactNode, useEffect, useMemo, useState } from 'react'
 import { probeServer } from './connectivity'
 import { LocalEmulator } from './localEmulator'
+import { offlineContext } from './offline-context'
 
 const POLL_MS = 4000
-
-type OfflineContextValue = {
-  /** True once the first connectivity probe finished. */
-  ready: boolean
-  /** True when the lab API is unreachable — local emulator and local builder. */
-  offline: boolean
-  emulator: LocalEmulator
-}
-
-const OfflineContext = createContext<OfflineContextValue | null>(null)
 
 export function OfflineProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
@@ -41,11 +32,5 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(() => ({ ready, offline, emulator }), [ready, offline, emulator])
-  return <OfflineContext.Provider value={value}>{children}</OfflineContext.Provider>
-}
-
-export function useOfflineMode(): OfflineContextValue {
-  const ctx = useContext(OfflineContext)
-  if (!ctx) throw new Error('useOfflineMode requires OfflineProvider')
-  return ctx
+  return <offlineContext.Provider value={value}>{children}</offlineContext.Provider>
 }

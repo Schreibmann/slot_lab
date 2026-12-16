@@ -1,21 +1,21 @@
+import { localDraftStore } from '../../builder/infrastructure/local-draft-store'
+import { profileFromDefinition } from '../../builder/infrastructure/profile-from-definition'
 import {
-  Rat,
   allOfflineProfiles,
   defaultStake,
   defaultSymbolCatalog,
   drawReelStops,
   evaluateSpin,
   findProfile,
+  type ModelProfile,
   minStake,
   playPaidRound,
-  stakeContextFor,
-  stakeStep,
-  type ModelProfile,
+  Rat,
   type RoundResult,
   type SpinResult,
+  stakeContextFor,
+  stakeStep,
 } from '../../mathcore'
-import { localDraftStore } from '../../builder/infrastructure/local-draft-store'
-import { profileFromDefinition } from '../../builder/infrastructure/profile-from-definition'
 import type {
   CatalogItem,
   LedgerItem,
@@ -65,7 +65,12 @@ function spinToData(sp: SpinResult): SpinData {
   }
 }
 
-function roundToData(id: string, roundIndex: number, round: RoundResult, balanceAfter: number): RoundData {
+function roundToData(
+  id: string,
+  roundIndex: number,
+  round: RoundResult,
+  balanceAfter: number,
+): RoundData {
   return {
     id,
     roundIndex,
@@ -105,7 +110,12 @@ export function offlineCatalog(): CatalogItem[] {
 
 function geometryLabel(definition: unknown): string {
   if (!definition || typeof definition !== 'object' || Array.isArray(definition)) return '3×5'
-  if (!('geometry' in definition) || !definition.geometry || typeof definition.geometry !== 'object' || Array.isArray(definition.geometry)) {
+  if (
+    !('geometry' in definition) ||
+    !definition.geometry ||
+    typeof definition.geometry !== 'object' ||
+    Array.isArray(definition.geometry)
+  ) {
     return '3×5'
   }
   const rows = 'visible_rows' in definition.geometry ? definition.geometry.visible_rows : 5
@@ -116,8 +126,12 @@ function resolveOfflineProfile(versionId: string): ModelProfile | null {
   const builtin = findProfile(versionId)
   if (builtin) return builtin
   const local = localDraftStore.getVersion(versionId)
-  if (!local || !local.published) return null
-  return profileFromDefinition(local.id, `${local.label} · hash ${local.contentHash.slice(0, 8)}`, local.definition)
+  if (!local?.published) return null
+  return profileFromDefinition(
+    local.id,
+    `${local.label} · hash ${local.contentHash.slice(0, 8)}`,
+    local.definition,
+  )
 }
 
 export const OFFLINE_3X3_UNAVAILABLE =
@@ -133,7 +147,10 @@ export class LocalEmulator {
     ledger: LedgerItem[]
   } {
     const local = localDraftStore.getVersion(versionId)
-    if (local && local.published && profileFromDefinition(local.id, local.label, local.definition) === null) {
+    if (
+      local?.published &&
+      profileFromDefinition(local.id, local.label, local.definition) === null
+    ) {
       throw new Error(OFFLINE_3X3_UNAVAILABLE)
     }
     const profile = resolveOfflineProfile(versionId)
@@ -253,7 +270,11 @@ export class LocalEmulator {
   } {
     const snap = localDraftStore.getSnapshot(snapshotId)
     if (!snap) throw new Error('Локальный preview-снимок не найден.')
-    const profile = profileFromDefinition(snapshotId, `Preview ${snap.contentHash.slice(0, 8)}`, snap.definition)
+    const profile = profileFromDefinition(
+      snapshotId,
+      `Preview ${snap.contentHash.slice(0, 8)}`,
+      snap.definition,
+    )
     if (!profile) throw new Error(OFFLINE_3X3_UNAVAILABLE)
     return this.createSessionFromProfile(profile, 'PREVIEW')
   }

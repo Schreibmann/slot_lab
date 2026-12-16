@@ -1,6 +1,6 @@
 import { Mulberry32 } from '../../mathcore/mulberry32'
-import { playPaidRound } from '../../mathcore/round'
 import { stakeContextFor } from '../../mathcore/profiles'
+import { playPaidRound } from '../../mathcore/round'
 import { profileFromDefinition } from '../infrastructure/profile-from-definition'
 
 export type OfflineMcRequest = {
@@ -10,8 +10,7 @@ export type OfflineMcRequest = {
 }
 
 export type OfflineMcResponse =
-  | { ok: true; meanReturn: number; rounds: number; seed: number }
-  | { ok: false; error: string }
+  { ok: true; meanReturn: number; rounds: number; seed: number } | { ok: false; error: string }
 
 function seededStops(rng: Mulberry32): [number, number, number] {
   return [rng.nextInt(100), rng.nextInt(100), rng.nextInt(100)]
@@ -25,7 +24,10 @@ addEventListener('message', (event: MessageEvent<OfflineMcRequest>) => {
   const { definition, seed, rounds } = event.data
   const profile = profileFromDefinition('mc', 'mc', definition)
   if (!profile) {
-    const response: OfflineMcResponse = { ok: false, error: 'Офлайн Monte Carlo доступен только для 3 reels × 5 rows.' }
+    const response: OfflineMcResponse = {
+      ok: false,
+      error: 'Офлайн Monte Carlo доступен только для 3 reels × 5 rows.',
+    }
     reply(response)
     return
   }

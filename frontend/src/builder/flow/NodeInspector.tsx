@@ -1,6 +1,6 @@
+import type { BuilderNodeType } from '../graph/graph-schema'
 import { SectionBody } from '../sections'
 import type { BuilderModel, BuilderSectionId } from '../types'
-import type { BuilderNodeType } from '../graph/graph-schema'
 
 type Props = {
   nodeType: BuilderNodeType | null
@@ -28,11 +28,17 @@ function sectionFor(type: BuilderNodeType | null): BuilderSectionId {
 export function NodeInspector(props: Props) {
   const section = sectionFor(props.nodeType)
   const featurePart =
-    props.nodeType === 'feature.scatter' ? 'scatter' : props.nodeType === 'feature.freeSpins' ? 'freeSpins' : 'all'
+    props.nodeType === 'feature.scatter'
+      ? 'scatter'
+      : props.nodeType === 'feature.freeSpins'
+        ? 'freeSpins'
+        : 'all'
   return (
     <aside className="flow-inspector" aria-label="Инспектор узла">
       <h2>Инспектор</h2>
-      {!props.nodeType ? <p className="hint">Выберите узел на холсте, чтобы изменить его настройки.</p> : null}
+      {!props.nodeType ? (
+        <p className="hint">Выберите узел на холсте, чтобы изменить его настройки.</p>
+      ) : null}
       <SectionBody
         section={section}
         featurePart={featurePart}

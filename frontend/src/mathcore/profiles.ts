@@ -1,9 +1,9 @@
-import { geo3x5, type Geometry } from './geometry'
+import { type Geometry, geo3x5 } from './geometry'
 import { paylines3x5 } from './paylines'
 import { Rat } from './rat'
 import { defaultRuleBook, type RuleBook } from './rules'
-import { buildReferenceStrips, type ReelStrips } from './strips'
 import type { EvalMode, StakeContext } from './spin'
+import { buildReferenceStrips, type ReelStrips } from './strips'
 
 /** Calibrated payout scale for 3×5 reference models (target RTP 0.96). */
 export const PAYOUT_SCALE_3X5 = Rat.must(26706518965135917n, 10000000000000000n)
@@ -69,7 +69,10 @@ export function defaultStake(profile: ModelProfile): Rat {
   return Rat.must(rows * rows, 1)
 }
 
-export function stakeContextFor(profile: ModelProfile, totalStake = defaultStake(profile)): StakeContext {
+export function stakeContextFor(
+  profile: ModelProfile,
+  totalStake = defaultStake(profile),
+): StakeContext {
   const betPerLine =
     profile.mode === 'PAYLINES' && profile.lines.length > 0
       ? totalStake.quo(Rat.must(profile.lines.length, 1))

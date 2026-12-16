@@ -10,10 +10,10 @@ import {
   waysCount,
 } from './mapDefinition'
 import {
-  PAYLINES_3X3,
-  PAYLINES_3X5,
   type BuilderModel,
   type BuilderSectionId,
+  PAYLINES_3X3,
+  PAYLINES_3X5,
   type SymbolRole,
   type WireRat,
 } from './types'
@@ -86,7 +86,13 @@ export function SectionBody(
     case 'paytable':
       return <PaytableSection model={props.model} onChange={props.onChange} />
     case 'features':
-      return <FeaturesSection model={props.model} onChange={props.onChange} part={props.featurePart ?? 'all'} />
+      return (
+        <FeaturesSection
+          model={props.model}
+          onChange={props.onChange}
+          part={props.featurePart ?? 'all'}
+        />
+      )
     case 'scale':
       return (
         <ScaleSection
@@ -123,7 +129,11 @@ export function SectionBody(
       )
     case 'publish':
       return (
-        <PublishSection onPublish={props.onPublish} busy={props.busy} canPublish={props.canPublish} />
+        <PublishSection
+          onPublish={props.onPublish}
+          busy={props.busy}
+          canPublish={props.canPublish}
+        />
       )
     case 'play':
       return <PlaySection onPlay={props.onPlay} busy={props.busy} canPlay={props.canPlay} />
@@ -196,10 +206,18 @@ function FieldSection(props: { model: BuilderModel; onChange: (m: BuilderModel) 
       <h2>Поле</h2>
       <p className="hint">Размер видимого поля.</p>
       <div className="choice-row">
-        <button type="button" className={props.model.geometry.visibleRows === 3 ? 'choice on' : 'choice'} onClick={() => applyGeometry(3)}>
+        <button
+          type="button"
+          className={props.model.geometry.visibleRows === 3 ? 'choice on' : 'choice'}
+          onClick={() => applyGeometry(3)}
+        >
           3×3
         </button>
-        <button type="button" className={props.model.geometry.visibleRows === 5 ? 'choice on' : 'choice'} onClick={() => applyGeometry(5)}>
+        <button
+          type="button"
+          className={props.model.geometry.visibleRows === 5 ? 'choice on' : 'choice'}
+          onClick={() => applyGeometry(5)}
+        >
           3×5
         </button>
       </div>
@@ -212,7 +230,9 @@ function SymbolsSection(props: { model: BuilderModel; onChange: (m: BuilderModel
   return (
     <div className="section-body">
       <h2>Символы</h2>
-      <p className="hint">Подписи и роли. Идентификаторы используются математикой — меняйте осторожно.</p>
+      <p className="hint">
+        Подписи и роли. Идентификаторы используются математикой — меняйте осторожно.
+      </p>
       <div className="symbol-table">
         {props.model.symbols.map((sym, idx) => (
           <div key={sym.id} className="symbol-row">
@@ -221,7 +241,9 @@ function SymbolsSection(props: { model: BuilderModel; onChange: (m: BuilderModel
               aria-label={`Подпись символа ${sym.id}`}
               value={sym.label}
               onChange={(e) => {
-                const symbols = props.model.symbols.map((s, i) => (i === idx ? { ...s, label: e.target.value } : s))
+                const symbols = props.model.symbols.map((s, i) =>
+                  i === idx ? { ...s, label: e.target.value } : s,
+                )
                 props.onChange({ ...props.model, symbols })
               }}
             />
@@ -255,12 +277,18 @@ function StripsSection(props: { model: BuilderModel; onChange: (m: BuilderModel)
   return (
     <div className="section-body">
       <h2>Барабаны</h2>
-      <p className="hint">Задайте, сколько раз каждый символ встречается на ленте. На каждом барабане должно быть ровно 100 позиций.</p>
+      <p className="hint">
+        Задайте, сколько раз каждый символ встречается на ленте. На каждом барабане должно быть
+        ровно 100 позиций.
+      </p>
       <div className="strips-grid">
         {[0, 1, 2].map((reel) => {
           const r = reel as 0 | 1 | 2
           const sum = reelSum(props.model.stripCounts[r])
-          const preview = stripFromCounts(props.model.stripCounts[r], props.model.symbols).slice(0, 24)
+          const preview = stripFromCounts(props.model.stripCounts[r], props.model.symbols).slice(
+            0,
+            24,
+          )
           return (
             <div key={reel} className="strip-panel">
               <header>
@@ -279,12 +307,14 @@ function StripsSection(props: { model: BuilderModel; onChange: (m: BuilderModel)
                   />
                 </label>
               ))}
-              <div className="strip-preview" aria-label={`Превью барабана ${reel + 1}`}>
-                {preview.map((id, i) => (
-                  <span key={`${id}-${i}`} title={id}>
-                    {id.slice(0, 2)}
-                  </span>
-                ))}
+              <div className="strip-preview" role="img" aria-label={`Превью барабана ${reel + 1}`}>
+                {preview
+                  .map((id, position) => ({ id, position }))
+                  .map((cell) => (
+                    <span key={`${cell.position}-${cell.id}`} title={cell.id}>
+                      {cell.id.slice(0, 2)}
+                    </span>
+                  ))}
                 <span className="more">…</span>
               </div>
             </div>
@@ -312,10 +342,18 @@ function LinesSection(props: { model: BuilderModel; onChange: (m: BuilderModel) 
 
   const modeRow = (
     <div className="choice-row">
-      <button type="button" className={props.model.mode === 'PAYLINES' ? 'choice on' : 'choice'} onClick={() => applyMode('PAYLINES')}>
+      <button
+        type="button"
+        className={props.model.mode === 'PAYLINES' ? 'choice on' : 'choice'}
+        onClick={() => applyMode('PAYLINES')}
+      >
         Линии
       </button>
-      <button type="button" className={props.model.mode === 'ALL_WAYS' ? 'choice on' : 'choice'} onClick={() => applyMode('ALL_WAYS')}>
+      <button
+        type="button"
+        className={props.model.mode === 'ALL_WAYS' ? 'choice on' : 'choice'}
+        onClick={() => applyMode('ALL_WAYS')}
+      >
         Все пути
       </button>
     </div>
@@ -326,7 +364,10 @@ function LinesSection(props: { model: BuilderModel; onChange: (m: BuilderModel) 
       <div className="section-body">
         <h2>Оценка выигрыша</h2>
         {modeRow}
-        <p className="hint">Режим «Все пути»: линии не используются. Сейчас {waysCount(props.model.geometry.visibleRows)} путей.</p>
+        <p className="hint">
+          Режим «Все пути»: линии не используются. Сейчас{' '}
+          {waysCount(props.model.geometry.visibleRows)} путей.
+        </p>
       </div>
     )
   }
@@ -351,7 +392,8 @@ function LinesSection(props: { model: BuilderModel; onChange: (m: BuilderModel) 
   }
 
   function resetDefaults() {
-    const lines = props.model.geometry.visibleRows === 5 ? copyLines(PAYLINES_3X5) : copyLines(PAYLINES_3X3)
+    const lines =
+      props.model.geometry.visibleRows === 5 ? copyLines(PAYLINES_3X5) : copyLines(PAYLINES_3X3)
     props.onChange({ ...props.model, lines })
   }
 
@@ -359,7 +401,9 @@ function LinesSection(props: { model: BuilderModel; onChange: (m: BuilderModel) 
     <div className="section-body">
       <h2>Оценка выигрыша</h2>
       {modeRow}
-      <p className="hint">Для каждой линии выберите ряд на каждом барабане (сверху вниз, начиная с 0).</p>
+      <p className="hint">
+        Для каждой линии выберите ряд на каждом барабане (сверху вниз, начиная с 0).
+      </p>
       <div className="line-actions">
         <button type="button" className="secondary" onClick={addLine}>
           Добавить линию
@@ -369,36 +413,42 @@ function LinesSection(props: { model: BuilderModel; onChange: (m: BuilderModel) 
         </button>
       </div>
       <div className="lines-list">
-        {props.model.lines.map((line, idx) => (
-          <div key={idx} className="line-row">
-            <span>#{idx + 1}</span>
-            {([0, 1, 2] as const).map((col) => (
-              <select
-                key={col}
-                value={line[col]}
-                onChange={(e) => updateLine(idx, col, Number(e.target.value))}
-              >
-                {Array.from({ length: props.model.geometry.visibleRows }, (_, row) => (
-                  <option key={row} value={row}>
-                    ряд {row}
-                  </option>
-                ))}
-              </select>
-            ))}
-            <div className="line-preview" aria-hidden="true">
-              {Array.from({ length: props.model.geometry.visibleRows }, (_, row) => (
-                <div key={row} className="line-preview__row">
-                  {[0, 1, 2].map((col) => (
-                    <span key={col} className={line[col] === row ? 'on' : ''} />
-                  ))}
-                </div>
+        {props.model.lines
+          .map((line, index) => ({ line, index }))
+          .map(({ line, index }) => (
+            <div key={`line-${index}-${line.join('-')}`} className="line-row">
+              <span>#{index + 1}</span>
+              {([0, 1, 2] as const).map((col) => (
+                <select
+                  key={col}
+                  value={line[col]}
+                  onChange={(e) => updateLine(index, col, Number(e.target.value))}
+                >
+                  {Array.from({ length: props.model.geometry.visibleRows }, (_, row) => row).map(
+                    (row) => (
+                      <option key={row} value={row}>
+                        ряд {row}
+                      </option>
+                    ),
+                  )}
+                </select>
               ))}
+              <div className="line-preview" aria-hidden="true">
+                {Array.from({ length: props.model.geometry.visibleRows }, (_, row) => row).map(
+                  (row) => (
+                    <div key={row} className="line-preview__row">
+                      {[0, 1, 2].map((col) => (
+                        <span key={col} className={line[col] === row ? 'on' : ''} />
+                      ))}
+                    </div>
+                  ),
+                )}
+              </div>
+              <button type="button" className="secondary" onClick={() => removeLine(index)}>
+                Удалить
+              </button>
             </div>
-            <button type="button" className="secondary" onClick={() => removeLine(idx)}>
-              Удалить
-            </button>
-          </div>
-        ))}
+          ))}
       </div>
     </div>
   )
@@ -408,7 +458,9 @@ function PaytableSection(props: { model: BuilderModel; onChange: (m: BuilderMode
   return (
     <div className="section-body">
       <h2>Выплаты</h2>
-      <p className="hint">Множители за три одинаковых символа на линии или пути (в единицах ставки пути).</p>
+      <p className="hint">
+        Множители за три одинаковых символа на линии или пути (в единицах ставки пути).
+      </p>
       <div className="pay-table">
         {props.model.symbols
           .filter((s) => s.role !== 'SCATTER')
@@ -428,7 +480,10 @@ function PaytableSection(props: { model: BuilderModel; onChange: (m: BuilderMode
                       ...props.model,
                       paytable: {
                         ...props.model.paytable,
-                        [sym.id]: { num: Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0, den: 1 },
+                        [sym.id]: {
+                          num: Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0,
+                          den: 1,
+                        },
                       },
                     })
                   }}
@@ -450,74 +505,86 @@ function FeaturesSection(props: {
   const showFreeSpins = props.part !== 'scatter'
   return (
     <div className="section-body">
-      <h2>{props.part === 'freeSpins' ? 'Бесплатные вращения' : props.part === 'scatter' ? 'Scatter' : 'Бонусы'}</h2>
-      {showScatter ? <p className="hint">Пороги Scatter: сколько символов нужно, какая выплата и сколько бесплатных вращений.</p> : null}
+      <h2>
+        {props.part === 'freeSpins'
+          ? 'Бесплатные вращения'
+          : props.part === 'scatter'
+            ? 'Scatter'
+            : 'Бонусы'}
+      </h2>
       {showScatter ? (
-      <div className="tiers">
-        {props.model.scatterTiers.map((tier, idx) => (
-          <div key={idx} className="tier-row">
-            <label>
-              Порог
-              <input
-                type="number"
-                min={1}
-                max={15}
-                value={tier.minCount}
-                onChange={(e) => {
-                  const scatterTiers = props.model.scatterTiers.map((t, i) =>
-                    i === idx ? { ...t, minCount: Number(e.target.value) || 1 } : t,
-                  )
-                  props.onChange({ ...props.model, scatterTiers })
-                }}
-              />
-            </label>
-            <label>
-              Множитель
-              <input
-                type="number"
-                min={0}
-                value={tier.awardMult}
-                onChange={(e) => {
-                  const scatterTiers = props.model.scatterTiers.map((t, i) =>
-                    i === idx ? { ...t, awardMult: Number(e.target.value) || 0 } : t,
-                  )
-                  props.onChange({ ...props.model, scatterTiers })
-                }}
-              />
-            </label>
-            <label>
-              Бесплатные вращения
-              <input
-                type="number"
-                min={0}
-                value={tier.freeSpins}
-                onChange={(e) => {
-                  const scatterTiers = props.model.scatterTiers.map((t, i) =>
-                    i === idx ? { ...t, freeSpins: Number(e.target.value) || 0 } : t,
-                  )
-                  props.onChange({ ...props.model, scatterTiers })
-                }}
-              />
-            </label>
-          </div>
-        ))}
-      </div>
+        <p className="hint">
+          Пороги Scatter: сколько символов нужно, какая выплата и сколько бесплатных вращений.
+        </p>
+      ) : null}
+      {showScatter ? (
+        <div className="tiers">
+          {props.model.scatterTiers
+            .map((tier, index) => ({ tier, index }))
+            .map(({ tier, index }) => (
+              <div key={`scatter-${index}-${tier.minCount}`} className="tier-row">
+                <label>
+                  Порог
+                  <input
+                    type="number"
+                    min={1}
+                    max={15}
+                    value={tier.minCount}
+                    onChange={(e) => {
+                      const scatterTiers = props.model.scatterTiers.map((t, i) =>
+                        i === index ? { ...t, minCount: Number(e.target.value) || 1 } : t,
+                      )
+                      props.onChange({ ...props.model, scatterTiers })
+                    }}
+                  />
+                </label>
+                <label>
+                  Множитель
+                  <input
+                    type="number"
+                    min={0}
+                    value={tier.awardMult}
+                    onChange={(e) => {
+                      const scatterTiers = props.model.scatterTiers.map((t, i) =>
+                        i === index ? { ...t, awardMult: Number(e.target.value) || 0 } : t,
+                      )
+                      props.onChange({ ...props.model, scatterTiers })
+                    }}
+                  />
+                </label>
+                <label>
+                  Бесплатные вращения
+                  <input
+                    type="number"
+                    min={0}
+                    value={tier.freeSpins}
+                    onChange={(e) => {
+                      const scatterTiers = props.model.scatterTiers.map((t, i) =>
+                        i === index ? { ...t, freeSpins: Number(e.target.value) || 0 } : t,
+                      )
+                      props.onChange({ ...props.model, scatterTiers })
+                    }}
+                  />
+                </label>
+              </div>
+            ))}
+        </div>
       ) : null}
       {showFreeSpins ? (
-      <label>
-        Множитель обычных выигрышей в бесплатных вращениях
-        <input
-          type="number"
-          min={1}
-          value={props.model.freeSpinStandardMult}
-          onChange={(e) =>
-            props.onChange({
-              ...props.model,
-              freeSpinStandardMult: Math.max(1, Number(e.target.value) || 1),
-            })
-          }
-        />
-      </label>
+        <label>
+          Множитель обычных выигрышей в бесплатных вращениях
+          <input
+            type="number"
+            min={1}
+            value={props.model.freeSpinStandardMult}
+            onChange={(e) =>
+              props.onChange({
+                ...props.model,
+                freeSpinStandardMult: Math.max(1, Number(e.target.value) || 1),
+              })
+            }
+          />
+        </label>
       ) : null}
     </div>
   )
@@ -536,11 +603,11 @@ function ScaleSection(props: {
   analysisMetrics: Record<string, unknown> | null
   hideFormActions?: boolean
 }) {
-  const scaleKey = `${props.model.payoutScale.num}/${props.model.payoutScale.den}`
+  const _scaleKey = `${props.model.payoutScale.num}/${props.model.payoutScale.den}`
   const [draft, setDraft] = useState(() => ratToDecimal(props.model.payoutScale, 8))
   useEffect(() => {
     setDraft(ratToDecimal(props.model.payoutScale, 8))
-  }, [scaleKey])
+  }, [props.model.payoutScale])
 
   const parsedDraft = decimalToRat(draft)
   const scaleValue =
@@ -572,11 +639,13 @@ function ScaleSection(props: {
     <div className="section-body">
       <h2>Ставка и масштаб</h2>
       <p className="hint">
-        Это множитель ко <strong>всем выигрышам</strong> (линии, пути, Scatter). Барабаны и таблица выплат не
-        меняются — меняется только итоговый размер выплат. Нужен, чтобы подогнать возврат игроку примерно к 96%.
+        Это множитель ко <strong>всем выигрышам</strong> (линии, пути, Scatter). Барабаны и таблица
+        выплат не меняются — меняется только итоговый размер выплат. Нужен, чтобы подогнать возврат
+        игроку примерно к 96%.
       </p>
       <p className="hint">
-        Больше множитель → выигрыши крупнее → возврат выше. Меньше → выигрыши скромнее → возврат ниже.
+        Больше множитель → выигрыши крупнее → возврат выше. Меньше → выигрыши скромнее → возврат
+        ниже.
       </p>
       <label>
         Множитель выплат
@@ -602,8 +671,8 @@ function ScaleSection(props: {
         </p>
       ) : (
         <p className="hint">
-          Чтобы увидеть прогноз возврата в процентах, сначала посчитайте шансы — тогда можно одной кнопкой
-          подогнать множитель под 96%.
+          Чтобы увидеть прогноз возврата в процентах, сначала посчитайте шансы — тогда можно одной
+          кнопкой подогнать множитель под 96%.
         </p>
       )}
       {props.hideFormActions ? (
@@ -616,19 +685,19 @@ function ScaleSection(props: {
           Подстроить под 96%
         </button>
       ) : (
-      <div className="line-actions">
-        <button
-          type="button"
-          className="secondary"
-          disabled={props.busy || rawRtp === null}
-          onClick={() => applyTarget(96)}
-        >
-          Подстроить под 96%
-        </button>
-        <button type="button" disabled={props.busy} onClick={props.onSave}>
-          Сохранить
-        </button>
-      </div>
+        <div className="line-actions">
+          <button
+            type="button"
+            className="secondary"
+            disabled={props.busy || rawRtp === null}
+            onClick={() => applyTarget(96)}
+          >
+            Подстроить под 96%
+          </button>
+          <button type="button" disabled={props.busy} onClick={props.onSave}>
+            Сохранить
+          </button>
+        </div>
       )}
     </div>
   )
@@ -672,11 +741,13 @@ function CheckSection(props: {
   return (
     <div className="section-body">
       <h2>Проверка</h2>
-      <p className="hint">{props.hideFormActions ? 'Результаты проверки появляются после «Проверить».' : hint}</p>
+      <p className="hint">
+        {props.hideFormActions ? 'Результаты проверки появляются после «Проверить».' : hint}
+      </p>
       {props.hideFormActions ? null : (
-      <button type="button" disabled={props.busy || !props.canCheck} onClick={props.onCheck}>
-        Проверить
-      </button>
+        <button type="button" disabled={props.busy || !props.canCheck} onClick={props.onCheck}>
+          Проверить
+        </button>
       )}
       {passed ? <p className="ok-text">Модель в порядке — можно идти дальше.</p> : null}
       {localIssues.length > 0 ? (
@@ -731,7 +802,10 @@ function ChancesSection(props: {
           </div>
         </div>
       ) : (
-        <p className="hint">После расчёта здесь появятся возврат, частота выигрышей и характер игры — в процентах и простых словах.</p>
+        <p className="hint">
+          После расчёта здесь появятся возврат, частота выигрышей и характер игры — в процентах и
+          простых словах.
+        </p>
       )}
     </div>
   )
@@ -741,7 +815,9 @@ function PublishSection(props: { onPublish: () => void; busy: boolean; canPublis
   return (
     <div className="section-body">
       <h2>Публикация</h2>
-      <p className="hint">Сделает проверенную версию доступной в эмуляторе как опубликованную модель.</p>
+      <p className="hint">
+        Сделает проверенную версию доступной в эмуляторе как опубликованную модель.
+      </p>
       <button type="button" disabled={props.busy || !props.canPublish} onClick={props.onPublish}>
         Опубликовать
       </button>
@@ -753,7 +829,9 @@ function PlaySection(props: { onPlay: () => void; busy: boolean; canPlay: boolea
   return (
     <div className="section-body">
       <h2>Играть</h2>
-      <p className="hint">Откроет эмулятор на preview (если ещё не опубликовано) или на опубликованной версии.</p>
+      <p className="hint">
+        Откроет эмулятор на preview (если ещё не опубликовано) или на опубликованной версии.
+      </p>
       <button type="button" disabled={props.busy || !props.canPlay} onClick={props.onPlay}>
         Играть
       </button>

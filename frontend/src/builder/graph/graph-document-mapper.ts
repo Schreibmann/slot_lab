@@ -18,7 +18,9 @@ export function nodeUiStatus(
   const related = diagnostics.filter((item) => item.nodeId === node.id)
   if (related.some((item) => item.severity === 'ERROR')) return 'ERROR'
   if (related.some((item) => item.severity === 'WARNING')) return 'WARNING'
-  const required = NODE_REGISTRY[node.type].ports.filter((port) => port.direction === 'input' && port.required)
+  const required = NODE_REGISTRY[node.type].ports.filter(
+    (port) => port.direction === 'input' && port.required,
+  )
   const missing = required.some(
     (port) => !doc.edges.some((edge) => edge.target === node.id && edge.targetHandle === port.id),
   )
@@ -65,7 +67,8 @@ function summarizeNode(node: BuilderNode): string {
   if (node.type === 'model.geometry') {
     const reels = node.config.reelCount
     const rows = node.config.visibleRowCount
-    if (typeof reels === 'number' && typeof rows === 'number') return `${reels} барабана × ${rows} рядов`
+    if (typeof reels === 'number' && typeof rows === 'number')
+      return `${reels} барабана × ${rows} рядов`
   }
   if (node.type === 'model.evaluation' && node.config.mode === 'ALL_WAYS') return 'Все пути'
   if (node.type === 'model.evaluation' && node.config.mode === 'PAYLINES') return 'Линии'

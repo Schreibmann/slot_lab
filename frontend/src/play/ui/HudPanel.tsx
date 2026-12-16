@@ -30,7 +30,8 @@ export function HudPanel({
   const shownBalance = useCountUp(balance, 900, reducedMotion)
   const shownWin = useCountUp(lastWin, 700, reducedMotion || lastWin === 0)
   return (
-    <div className="play-hud" role="group" aria-label="Баланс и ставка">
+    <fieldset className="play-hud">
+      <legend className="sr-only">Баланс и ставка</legend>
       <div className="play-hud__cell">
         <span className="play-hud__label">Баланс</span>
         <span className="play-hud__value">{formatVC(shownBalance)} VC</span>
@@ -70,6 +71,6 @@ export function HudPanel({
         <span className="play-hud__value">{formatVC(shownWin)} VC</span>
       </div>
       {sessionKind === 'PREVIEW' && <span className="play-hud__badge">preview</span>}
-    </div>
+    </fieldset>
   )
 }

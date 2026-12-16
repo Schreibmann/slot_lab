@@ -1,12 +1,5 @@
 export type SymbolId =
-  | 'CHERRY'
-  | 'LEMON'
-  | 'GRAPE'
-  | 'BELL'
-  | 'CLOVER'
-  | 'SEVEN'
-  | 'WILD'
-  | 'SCATTER'
+  'CHERRY' | 'LEMON' | 'GRAPE' | 'BELL' | 'CLOVER' | 'SEVEN' | 'WILD' | 'SCATTER'
 
 export const SYMBOL_CHERRY: SymbolId = 'CHERRY'
 export const SYMBOL_LEMON: SymbolId = 'LEMON'

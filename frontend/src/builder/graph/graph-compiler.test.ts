@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { defaultSymbolCatalog } from '../../mathcore/symbol'
 import { paylines3x5 } from '../../mathcore/paylines'
 import { PAYOUT_SCALE_3X5 } from '../../mathcore/profiles'
 import { buildReferenceStrips } from '../../mathcore/strips'
+import { defaultSymbolCatalog } from '../../mathcore/symbol'
 import { DEFAULT_PAYTABLE, DEFAULT_SCATTER_TIERS } from '../types'
 import referenceGraph from './conformance/reference-3x5-paylines.graph.json'
 import { compileModelGraph } from './graph-compiler'
-import { cloneGraphDocument, parseGraphDocument } from './graph-schema'
 import { graphFromDefinition } from './graph-from-definition'
+import { cloneGraphDocument, parseGraphDocument } from './graph-schema'
 
 function sampleDefinition() {
   const strips = buildReferenceStrips()

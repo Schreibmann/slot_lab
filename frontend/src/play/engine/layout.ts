@@ -24,7 +24,11 @@ export type LayoutOptions = {
   fillWidth?: boolean
 }
 
-export function computeLayout(rows: number, viewportWidth = 1200, opts: LayoutOptions = {}): StageLayout {
+export function computeLayout(
+  rows: number,
+  viewportWidth = 1200,
+  opts: LayoutOptions = {},
+): StageLayout {
   if (opts.fillWidth) {
     const gap = 0
     const padX = viewportWidth <= 560 ? 16 : 22
@@ -69,7 +73,11 @@ export function reelX(layout: StageLayout, col: number): number {
   return layout.padX + col * (layout.cell + layout.gap)
 }
 
-export function cellCenter(layout: StageLayout, col: number, row: number): { x: number; y: number } {
+export function cellCenter(
+  layout: StageLayout,
+  col: number,
+  row: number,
+): { x: number; y: number } {
   return {
     x: reelX(layout, col) + layout.cell / 2,
     y: layout.reelsTop + row * layout.cell + layout.cell / 2,

@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { type RefObject, useEffect, useRef, useState } from 'react'
 import { SlotStage } from './engine/SlotStage'
 
 /** Mounts a SlotStage into the host element for the component lifetime. */
-export function useSlotStage(hostRef: RefObject<HTMLDivElement | null>): { stage: SlotStage | null; error: string } {
+export function useSlotStage(hostRef: RefObject<HTMLDivElement | null>): {
+  stage: SlotStage | null
+  error: string
+} {
   const [stage, setStage] = useState<SlotStage | null>(null)
   const [error, setError] = useState('')
   const created = useRef<SlotStage | null>(null)
@@ -36,7 +39,9 @@ export function useSlotStage(hostRef: RefObject<HTMLDivElement | null>): { stage
 }
 
 export function usePrefersReducedMotion(): boolean {
-  const [reduced, setReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const [reduced, setReduced] = useState(
+    () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+  )
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
     const onChange = () => setReduced(mq.matches)

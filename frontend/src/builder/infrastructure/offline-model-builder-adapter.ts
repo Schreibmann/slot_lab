@@ -1,17 +1,22 @@
-import { allOfflineProfiles } from '../../mathcore/profiles'
 import { paylines3x5 } from '../../mathcore/paylines'
+import { allOfflineProfiles } from '../../mathcore/profiles'
 import { defaultSymbolCatalog } from '../../mathcore/symbol'
-import { DEFAULT_PAYTABLE, DEFAULT_SCATTER_TIERS } from '../types'
+import type {
+  ModelBuilderApplicationService,
+  WorkspaceDraft,
+} from '../application/model-builder-service'
 import { compileModelGraph } from '../graph/graph-compiler'
 import { graphFromDefinition } from '../graph/graph-from-definition'
-import { parseGraphDocument, type BuilderGraphDocument } from '../graph/graph-schema'
+import { type BuilderGraphDocument, parseGraphDocument } from '../graph/graph-schema'
 import { validateBuilderLocal, wireToBuilder } from '../mapDefinition'
-import type { ModelBuilderApplicationService, WorkspaceDraft } from '../application/model-builder-service'
-import { localDraftStore } from './local-draft-store'
+import { DEFAULT_PAYTABLE, DEFAULT_SCATTER_TIERS } from '../types'
 import type { OfflineMcRequest, OfflineMcResponse } from '../workers/offline-mc.worker'
+import { localDraftStore } from './local-draft-store'
 
 function templateDefinition(templateId: string): Record<string, unknown> | null {
-  const profile = allOfflineProfiles().find((p) => p.versionId === templateId || p.id === templateId)
+  const profile = allOfflineProfiles().find(
+    (p) => p.versionId === templateId || p.id === templateId,
+  )
   if (!profile) return null
   return {
     schema_version: '1',
@@ -45,7 +50,9 @@ function templateDefinition(templateId: string): Record<string, unknown> | null 
 
 function runWorker(req: OfflineMcRequest): Promise<OfflineMcResponse> {
   return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('../workers/offline-mc.worker.ts', import.meta.url), { type: 'module' })
+    const worker = new Worker(new URL('../workers/offline-mc.worker.ts', import.meta.url), {
+      type: 'module',
+    })
     worker.onmessage = (event: MessageEvent<OfflineMcResponse>) => {
       worker.terminate()
       resolve(event.data)
@@ -74,7 +81,12 @@ export function createOfflineModelBuilderService(): ModelBuilderApplicationServi
       if (!definition) throw new Error('Локальный шаблон не найден.')
       const graph = graphFromDefinition(definition, name)
       const compiled = await compileModelGraph({ graph, expectedModelSchemaVersion: '1' })
-      const draft = localDraftStore.createDraft(name, graph, compiled.modelDefinition ?? definition, compiled.semanticHash ?? null)
+      const draft = localDraftStore.createDraft(
+        name,
+        graph,
+        compiled.modelDefinition ?? definition,
+        compiled.semanticHash ?? null,
+      )
       return toWorkspace(draft)
     },
     async loadDraft(draftId) {
@@ -93,7 +105,13 @@ export function createOfflineModelBuilderService(): ModelBuilderApplicationServi
         semanticHash: input.semanticHash,
         expectedRevision: input.expectedRevision,
       })
-      return { id: saved.draftId, model_id: saved.modelId, name: saved.name, revision: saved.revision, definition: saved.definition }
+      return {
+        id: saved.draftId,
+        model_id: saved.modelId,
+        name: saved.name,
+        revision: saved.revision,
+        definition: saved.definition,
+      }
     },
     compile(graph) {
       return compileModelGraph({ graph, expectedModelSchemaVersion: '1' })
@@ -101,18 +119,34 @@ export function createOfflineModelBuilderService(): ModelBuilderApplicationServi
     async createSnapshot(draftId) {
       const draft = localDraftStore.getDraft(draftId)
       if (!draft) throw new Error('Локальный черновик не найден.')
-      const compiled = await compileModelGraph({ graph: draft.graph, expectedModelSchemaVersion: '1' })
+      const compiled = await compileModelGraph({
+        graph: draft.graph,
+        expectedModelSchemaVersion: '1',
+      })
       if (!compiled.ok || !compiled.modelDefinition || !compiled.semanticHash) {
         throw new Error('Нельзя создать снимок: граф не компилируется.')
       }
-      const snap = localDraftStore.saveSnapshot(draft, compiled.modelDefinition, compiled.semanticHash)
-      return { id: snap.id, draft_id: snap.draftId, content_hash: snap.contentHash, revision: snap.revision }
+      const snap = localDraftStore.saveSnapshot(
+        draft,
+        compiled.modelDefinition,
+        compiled.semanticHash,
+      )
+      return {
+        id: snap.id,
+        draft_id: snap.draftId,
+        content_hash: snap.contentHash,
+        revision: snap.revision,
+      }
     },
     async validateSnapshot(snapshotId) {
       const snap = localDraftStore.getSnapshot(snapshotId)
       if (!snap) throw new Error('Локальный снимок не найден.')
       const issues = validateBuilderLocal(wireToBuilder(snap.definition))
-      const report = localDraftStore.saveValidation(snap, issues.length === 0 ? 'PASSED' : 'FAILED', issues)
+      const report = localDraftStore.saveValidation(
+        snap,
+        issues.length === 0 ? 'PASSED' : 'FAILED',
+        issues,
+      )
       return { id: report.id, status: report.status, messages: report.messages }
     },
     async analyzeSnapshot() {
@@ -124,12 +158,23 @@ export function createOfflineModelBuilderService(): ModelBuilderApplicationServi
     async runMonteCarlo(input) {
       const result = await runWorker(input)
       if (!result.ok) return { unavailable: true, reason: result.error }
-      return { evidenceClass: 'EMPIRICAL', rounds: result.rounds, seed: result.seed, meanReturn: result.meanReturn }
+      return {
+        evidenceClass: 'EMPIRICAL',
+        rounds: result.rounds,
+        seed: result.seed,
+        meanReturn: result.meanReturn,
+      }
     },
     async createVersion(snapshotId, validationId, label) {
       const snap = localDraftStore.getSnapshot(snapshotId)
       const report = localDraftStore.latestValidation(snapshotId)
-      if (!snap || !report || report.id !== validationId || report.status !== 'PASSED' || report.contentHash !== snap.contentHash) {
+      if (
+        !snap ||
+        !report ||
+        report.id !== validationId ||
+        report.status !== 'PASSED' ||
+        report.contentHash !== snap.contentHash
+      ) {
         throw new Error('Версию можно создать только из проверенного снимка.')
       }
       const version = localDraftStore.createVersion(snap, label)
@@ -149,12 +194,21 @@ export function createOfflineModelBuilderService(): ModelBuilderApplicationServi
       }
     },
     async importDocument(payload, name) {
-      if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('Некорректный файл импорта.')
+      if (!payload || typeof payload !== 'object' || Array.isArray(payload))
+        throw new Error('Некорректный файл импорта.')
       const graphUnknown = 'graph' in payload ? payload.graph : payload
       const parsed = parseGraphDocument(graphUnknown)
       if (!parsed.ok) throw new Error(parsed.diagnostics[0]?.message ?? 'Граф не прошёл проверку.')
-      const compiled = await compileModelGraph({ graph: parsed.document, expectedModelSchemaVersion: '1' })
-      const draft = localDraftStore.createDraft(name, parsed.document, compiled.modelDefinition ?? null, compiled.semanticHash ?? null)
+      const compiled = await compileModelGraph({
+        graph: parsed.document,
+        expectedModelSchemaVersion: '1',
+      })
+      const draft = localDraftStore.createDraft(
+        name,
+        parsed.document,
+        compiled.modelDefinition ?? null,
+        compiled.semanticHash ?? null,
+      )
       return toWorkspace(draft)
     },
   }

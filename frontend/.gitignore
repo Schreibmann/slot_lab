@@ -8,13 +8,12 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
+dist
 dist-ssr
 *.local
-# dist/ is committed so `go run ./cmd/slotlab` can serve /builder without a separate npm step
 
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
+# Editor directories and files (workspace IDE config lives at repo root .vscode/)
+.vscode/
 .idea
 .DS_Store
 *.suo

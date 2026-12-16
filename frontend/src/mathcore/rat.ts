@@ -102,7 +102,7 @@ export class Rat {
    * Used only for UI/API display — not for further math.
    */
   display(prec: number): string {
-    const p = prec < 0 ? 0 : prec
+    const p = Math.max(prec, 0)
     const neg = this.num < 0n
     const num = neg ? -this.num : this.num
     const den = this.den

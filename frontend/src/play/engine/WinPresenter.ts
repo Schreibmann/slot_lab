@@ -1,12 +1,13 @@
 import { Container, Graphics } from 'pixi.js'
-import { winCells, type SpinData, type WinInfo } from '../presentation'
+import { type SpinData, type WinInfo, winCells } from '../presentation'
 import { cellCenter, reelX, type StageLayout } from './layout'
 import type { ReelView } from './ReelView'
 import { ease, type TweenRunner } from './tween'
 
 const LINE_COLORS = [
-  0xffd23a, 0x3d9cf0, 0x3ecf8e, 0xff6b6b, 0xff9f43, 0x5fd7ff, 0xf368e0, 0xa3e635, 0xfacc15, 0x60a5fa,
-  0xf87171, 0x34d399, 0xfbbf24, 0x22d3ee, 0xe879f9, 0x4ade80, 0xfb923c, 0x93c5fd, 0xfca5a5, 0x86efac,
+  0xffd23a, 0x3d9cf0, 0x3ecf8e, 0xff6b6b, 0xff9f43, 0x5fd7ff, 0xf368e0, 0xa3e635, 0xfacc15,
+  0x60a5fa, 0xf87171, 0x34d399, 0xfbbf24, 0x22d3ee, 0xe879f9, 0x4ade80, 0xfb923c, 0x93c5fd,
+  0xfca5a5, 0x86efac,
 ]
 
 const MAX_DRAWN = 25
@@ -43,7 +44,10 @@ export class WinPresenter extends Container {
   }
 
   /** Show all wins together, then (optionally) keep cycling single wins until clear(). */
-  async show(spin: SpinData, opts: { holdMs: number; cycle: boolean; animate: boolean }): Promise<void> {
+  async show(
+    spin: SpinData,
+    opts: { holdMs: number; cycle: boolean; animate: boolean },
+  ): Promise<void> {
     this.clear()
     if (!this.layout || spin.wins.length === 0) return
     const gen = this.generation
@@ -87,7 +91,10 @@ export class WinPresenter extends Container {
       path(this.lines)
       this.lines.stroke({ width: 5, color, alpha: 0.95, cap: 'round', join: 'round' })
       if (this.mode === 'PAYLINES') {
-        this.lines.circle(startX, pts[0].y, 11).fill({ color }).stroke({ width: 2, color: 0x05070b })
+        this.lines
+          .circle(startX, pts[0].y, 11)
+          .fill({ color })
+          .stroke({ width: 2, color: 0x05070b })
       }
     }
     for (const cell of winCells(wins)) {
@@ -106,7 +113,9 @@ export class WinPresenter extends Container {
       set.add(cell.row)
       keep.set(cell.col, set)
     }
-    this.reels.forEach((reel, col) => reel.setDimmed(keep.get(col) ?? new Set<number>()))
+    this.reels.forEach((reel, col) => {
+      reel.setDimmed(keep.get(col) ?? new Set<number>())
+    })
   }
 
   private async pulse(wins: WinInfo[], durationMs: number): Promise<void> {

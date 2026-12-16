@@ -80,7 +80,10 @@ export function multiplierOf(rules: RuleBook, sym: SymbolId): Rat {
   return rb.multipliers.get(sym) ?? Rat.zero()
 }
 
-export function scatterAwardOf(rules: RuleBook, count: number): { mult: number; freeSpins: number } {
+export function scatterAwardOf(
+  rules: RuleBook,
+  count: number,
+): { mult: number; freeSpins: number } {
   const rb = resolved(rules)
   let chosen: ScatterTier | null = null
   for (const t of rb.features.scatterTiers) {

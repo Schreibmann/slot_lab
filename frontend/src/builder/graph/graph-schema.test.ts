@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest'
+import { paylines3x5 } from '../../mathcore/paylines'
+import { PAYOUT_SCALE_3X5 } from '../../mathcore/profiles'
+import { buildReferenceStrips } from '../../mathcore/strips'
+import { defaultSymbolCatalog } from '../../mathcore/symbol'
+import { DEFAULT_PAYTABLE, DEFAULT_SCATTER_TIERS } from '../types'
+import { blankGraph, graphFromDefinition } from './graph-from-definition'
 import { migrateGraphDocument } from './graph-migrations'
-import { blankGraph } from './graph-from-definition'
 import { MAX_NODES, parseGraphDocument } from './graph-schema'
 import { checkConnection, validateGraphStructure } from './graph-validator'
-import { graphFromDefinition } from './graph-from-definition'
-import { buildReferenceStrips } from '../../mathcore/strips'
-import { paylines3x5 } from '../../mathcore/paylines'
-import { defaultSymbolCatalog } from '../../mathcore/symbol'
-import { PAYOUT_SCALE_3X5 } from '../../mathcore/profiles'
-import { DEFAULT_PAYTABLE, DEFAULT_SCATTER_TIERS } from '../types'
 
 function sampleDefinition() {
   const strips = buildReferenceStrips()
@@ -20,7 +19,14 @@ function sampleDefinition() {
     strips,
     lines: paylines3x5(),
     payout_scale: { num: Number(PAYOUT_SCALE_3X5.num), den: Number(PAYOUT_SCALE_3X5.den) },
-    capabilities: ['circular_reel_strips', 'paylines', 'wild_substitution', 'scatter_awards', 'free_spins_non_retrigger', 'exact_rational_payouts'],
+    capabilities: [
+      'circular_reel_strips',
+      'paylines',
+      'wild_substitution',
+      'scatter_awards',
+      'free_spins_non_retrigger',
+      'exact_rational_payouts',
+    ],
     symbols: defaultSymbolCatalog(),
     paytable: DEFAULT_PAYTABLE,
     features: {
